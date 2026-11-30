@@ -4,11 +4,13 @@ import { useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 import { placeOrder } from "./actions";
 import { validateCustomerDetails } from "@/lib/customer-validation";
+import { UserRound, Phone, ShoppingBag, Armchair, ArrowRight, Loader2, ShieldCheck, AlertCircle,} from "lucide-react";
 
 type OrderInput = Parameters<typeof placeOrder>[0];
 
 type Props = {
   cafeId: string;
+  table?: { id: string; table_number: number } | null;
   items: { id: string; quantity: number }[];
   onLockChange: (locked: boolean) => void;
   onOrdered: (orderId: string, total: string, trackingToken: string) => void;
@@ -16,6 +18,7 @@ type Props = {
 
 export default function CheckoutForm({
   cafeId,
+  table = null,
   items,
   onLockChange,
   onOrdered,
@@ -45,6 +48,7 @@ export default function CheckoutForm({
     // Retry the exact same request after an uncertain result.
     const order = pendingOrder ?? {
       cafeId,
+      tableId: table?.id ?? null,
       requestId: crypto.randomUUID(),
       customerName: customer.name,
       customerPhone: customer.phone,
@@ -84,69 +88,170 @@ export default function CheckoutForm({
     }
   }
 
-  const inputClass = "w-full rounded-md border border-[#2b1709]/30 px-3 py-2";
+    const inputClass =
+    "w-full rounded-lg border border-[#ded4c7] bg-[#faf6ee]/40 py-3 pl-11 pr-3 text-sm text-[#2b1709] outline-none transition placeholder:text-stone-400 focus:border-[#a85520] focus:ring-2 focus:ring-[#a85520]/15 disabled:cursor-not-allowed disabled:opacity-60";
 
   return (
-    <form onSubmit={handleSubmit} className="mt-5 space-y-4 border-t pt-5">
-      <h3 className="font-semibold">Pickup details</h3>
+    <form
+      onSubmit={handleSubmit}
+      className="mt-6 space-y-5 border-t border-[#e7dfd4] pt-6"
+    >
+      {/* Customer details heading */}
+      <div className="flex items-center gap-3">
+        <div className="rounded-xl bg-[#ede0cf] p-3 text-[#a85520]">
+          <UserRound size={22} />
+        </div>
 
-      <div>
-        <label htmlFor="customer-name" className="text-sm">
-          Your name
-        </label>
-        <input
-          id="customer-name"
-          name="customerName"
-          autoComplete="name"
-          required
-          maxLength={100}
-          disabled={pendingOrder !== null}
-          className={inputClass}
-        />
+        <div>
+          <h3 className="text-lg font-semibold text-[#2b1709]">
+            Customer details
+          </h3>
+
+          <p className="mt-1 text-xs text-stone-500">
+            Enter your details to complete your order.
+          </p>
+        </div>
       </div>
 
-      <div>
-        <label htmlFor="customer-phone" className="text-sm">
+      {/* Customer name */}
+      <div className="space-y-2">
+        <label
+          htmlFor="customer-name"
+          className="text-sm font-medium"
+        >
+          Full name
+        </label>
+
+        <div className="relative">
+          <UserRound
+            size={18}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#a85520]"
+          />
+
+          <input
+            id="customer-name"
+            name="customerName"
+            autoComplete="name"
+            required
+            maxLength={100}
+            disabled={pendingOrder !== null}
+            placeholder="Enter your full name"
+            className={inputClass}
+          />
+        </div>
+      </div>
+
+      {/* Phone number */}
+      <div className="space-y-2">
+        <label
+          htmlFor="customer-phone"
+          className="text-sm font-medium"
+        >
           Phone number
         </label>
-        <input
-          id="customer-phone"
-          name="customerPhone"
-          type="tel"
-          autoComplete="tel"
-          required
-          minLength={7}
-          maxLength={20}
-          disabled={pendingOrder !== null}
-          className={inputClass}
-        />
+
+        <div className="relative">
+          <Phone
+            size={18}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#a85520]"
+          />
+
+          <input
+            id="customer-phone"
+            name="customerPhone"
+            type="tel"
+            autoComplete="tel"
+            required
+            minLength={7}
+            maxLength={20}
+            disabled={pendingOrder !== null}
+            placeholder="98XXXXXXXX"
+            className={inputClass}
+          />
+        </div>
       </div>
 
-      <p className="text-sm text-[#2b1709]/70">
-        Collect and pay at the café. The final total uses current menu prices.
-      </p>
+      {/* Order type information */}
+      <div className="flex items-start gap-3 rounded-xl border border-[#e7dfd4] bg-[#faf6ee] p-4">
+        <div className="shrink-0 rounded-lg bg-[#ede0cf] p-2 text-[#a85520]">
+          {table ? (
+            <Armchair size={20} />
+          ) : (
+            <ShoppingBag size={20} />
+          )}
+        </div>
 
+        <div>
+          <p className="text-sm font-semibold text-[#2b1709]">
+            {table
+              ? `Dine-in · Table ${table.table_number}`
+              : "Pickup order"}
+          </p>
+
+          <p className="mt-1 text-xs leading-relaxed text-stone-600">
+            {table
+              ? `Your order is for Table ${table.table_number}. Pay at the café.`
+              : "Collect and pay at the café."}
+          </p>
+        </div>
+      </div>
+
+      {/* Retry information */}
       {pendingOrder && !isLoading && (
-        <p className="text-sm">
-          Your cart is held while we confirm this order. Retry below.
-        </p>
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+
+          <p>
+            Your cart is held while we confirm this order.
+            Retry below to check or complete the same order.
+          </p>
+        </div>
       )}
 
+      {/* Validation or connection errors */}
+      {message && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+
+          <p>{message}</p>
+        </div>
+      )}
+
+      {/* Submit order */}
       <button
         type="submit"
         disabled={isLoading || items.length === 0}
-        className="w-full rounded-md bg-[#2b1709] px-4 py-3 text-white disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#a85520] px-4 py-4 text-sm font-medium text-white transition hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
       >
+        {isLoading && (
+          <Loader2 size={18} className="animate-spin" />
+        )}
+
         {isLoading
           ? "Placing order..."
           : pendingOrder
             ? "Retry same order"
-            : "Place pickup order"}
+            : table
+              ? "Place dine-in order"
+              : "Place pickup order"}
+
+        {!isLoading && <ArrowRight size={18} />}
       </button>
 
-      <p role="status" className="text-sm">
-        {message}
-      </p>
+      {/* Payment information */}
+      <div className="space-y-1 text-center">
+        <div className="flex items-center justify-center gap-1.5 text-xs text-stone-500">
+          <ShieldCheck size={15} />
+          No online payment required
+        </div>
+
+        <p className="text-xs text-stone-500">
+          The final total uses current menu prices.
+        </p>
+      </div>
     </form>
   );
 }

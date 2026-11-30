@@ -61,37 +61,61 @@ async function CafeContent({ params }: Props) {
       </Link>
       <h1 className="mt-4 text-2xl font-semibold">{cafe.name}</h1>
       <p className="mt-2 text-sm text-gray-600">Your role: {cafe.role}</p>
-      {cafe.role === "owner" && <MenuItemForm cafeId={cafeId} />}
 
-      <Link
-        href={`/menu/${cafeId}`}
-        className="mt-4 inline-block text-sm font-medium text-blue-700 hover:underline"
+      <nav
+        aria-label="Café management"
+        className="mt-5 flex flex-wrap items-center gap-3"
       >
-        View customer menu
-      </Link>
+        {cafe.role === "owner" && (
+          <Link
+            href={`/dashboard/cafe/${cafeId}/tables`}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+          >
+            Manage tables
+          </Link>
+        )}
 
-      <Link
-        href={`/dashboard/cafe/${cafeId}/orders`}
-        className="mt-4 block text-sm font-medium text-blue-700 hover:underline"
-      >
-        View incoming orders
-      </Link>
-
-      <Link
-        href={`/dashboard/cafe/${cafeId}/kitchen`}
-        className="mt-4 block text-sm font-medium text-blue-700 hover:underline"
-      >
-        Open kitchen display
-      </Link>
-
-      {cafe.role === "owner" && (
         <Link
-          href={`/dashboard/cafe/${cafeId}/team`}
-          className="mt-4 block text-sm font-medium text-blue-700 hover:underline"
+          href={`/menu/${cafeId}`}
+          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
         >
-          Manage team
+          View customer menu
         </Link>
-      )}
+
+        <Link
+          href={`/dashboard/cafe/${cafeId}/orders`}
+          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+        >
+          View incoming orders
+        </Link>
+
+        <Link
+          href={`/dashboard/cafe/${cafeId}/kitchen`}
+          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+        >
+          Open kitchen display
+        </Link>
+
+        {cafe.role === "owner" && (
+          <Link
+            href={`/dashboard/cafe/${cafeId}/team`}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+          >
+            Manage team
+          </Link>
+        )}
+
+        {(cafe.role === "owner" || cafe.role === "staff") && (
+          <Link
+            href={`/dashboard/cafe/${cafeId}/pos`}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+          >
+            Open POS
+          </Link>
+        )}
+      </nav>
+
+      {cafe.role === "owner" && <MenuItemForm cafeId={cafeId} />}
 
       <section className="mt-8">
         <h2 className="text-xl font-semibold">Your menu</h2>

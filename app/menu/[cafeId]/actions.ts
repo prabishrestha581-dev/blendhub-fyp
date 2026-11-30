@@ -7,6 +7,7 @@ import { validateCustomerDetails } from "@/lib/customer-validation";
 type OrderInput = {
   cafeId: string;
   requestId: string;
+  tableId?: string | null;
   customerName: string;
   customerPhone: string;
   items: { id: string; quantity: number }[];
@@ -41,6 +42,15 @@ export async function placeOrder(input: OrderInput): Promise<OrderResult> {
     !uuidPattern.test(input.requestId)
   ) {
     return { error: "Invalid order request. Refresh and try again." };
+  }
+
+  const tableId = input.tableId ?? null;
+
+  if (
+    tableId !== null &&
+    (typeof tableId !== "string" || !uuidPattern.test(tableId))
+  ) {
+    return { error: "Invalid table. Scan the table QR code again." };
   }
 
   if (
@@ -139,6 +149,24 @@ export async function placeOrder(input: OrderInput): Promise<OrderResult> {
 
     const orderId = inserted.rows[0].id;
 
+    if (tableId !== null) {
+      const tableResult = await client.query(
+        `SELECT id
+     FROM cafe_table
+     WHERE id = $1
+       AND cafe_id = $2
+       AND is_active = true
+     FOR SHARE`,
+        [tableId, input.cafeId],
+      );
+
+      if (tableResult.rows.length === 0) {
+        throw new OrderError(
+          "This table is unavailable or does not belong to this café. Scan the correct QR code again.",
+        );
+      }
+    }
+
     // Read current prices and lock these items until the order is saved.
     const menu = await client.query<{
       id: string;
@@ -187,10 +215,14 @@ export async function placeOrder(input: OrderInput): Promise<OrderResult> {
 
     const total = (totalPaisa / 100).toFixed(2);
 
-    await client.query(`UPDATE cafe_order SET total = $1 WHERE id = $2`, [
-      total,
-      orderId,
-    ]);
+    await client.query(
+      `UPDATE cafe_order
+   SET total = $1,
+       order_type = $3,
+       table_id = $4
+   WHERE id = $2`,
+      [total, orderId, tableId === null ? "pickup" : "dine_in", tableId],
+    );
 
     await client.query("COMMIT");
 

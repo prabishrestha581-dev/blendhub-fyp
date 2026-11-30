@@ -13,6 +13,9 @@ type Props = {
 type KitchenOrder = {
   id: string;
   status: string;
+  order_source: string;
+  order_type: string;
+  table_number: number | null;
 };
 
 type KitchenItem = {
@@ -53,15 +56,20 @@ async function KitchenContent({ params }: Props) {
   if (!cafe) notFound();
 
   const ordersResult = await db.query<KitchenOrder>(
-    `SELECT orders.id, orders.status
-     FROM cafe_order AS orders
-     JOIN cafe_member AS member ON member.cafe_id = orders.cafe_id
-     WHERE orders.cafe_id::text = $1
-       AND member.user_id = $2
-       AND member.role IN ('owner', 'staff', 'kitchen')
-       AND orders.status IN ('accepted', 'preparing')
-     ORDER BY orders.created_at ASC, orders.id ASC
-     LIMIT 50`,
+    `SELECT orders.id, orders.status,
+          orders.order_source, orders.order_type,
+          dining_table.table_number
+   FROM cafe_order AS orders
+   JOIN cafe_member AS member ON member.cafe_id = orders.cafe_id
+   LEFT JOIN cafe_table AS dining_table
+     ON dining_table.id = orders.table_id
+    AND dining_table.cafe_id = orders.cafe_id
+   WHERE orders.cafe_id::text = $1
+     AND member.user_id = $2
+     AND member.role IN ('owner', 'staff', 'kitchen')
+     AND orders.status IN ('accepted', 'preparing')
+   ORDER BY orders.created_at ASC, orders.id ASC
+   LIMIT 50`,
     [cafeId, session.user.id],
   );
 
@@ -90,9 +98,7 @@ async function KitchenContent({ params }: Props) {
           Back to café
         </Link>
 
-        <h1 className="mt-4 text-3xl font-bold">
-          Kitchen — {cafe.name}
-        </h1>
+        <h1 className="mt-4 text-3xl font-bold">Kitchen — {cafe.name}</h1>
         <p className="mt-2 text-sm text-gray-600">
           Oldest 50 active orders first. Refresh your browser for new orders.
         </p>
@@ -119,9 +125,25 @@ async function KitchenContent({ params }: Props) {
                   Full reference: {order.id}
                 </p>
 
-                <p className="mt-3 font-semibold capitalize">
-                  {order.status}
+                <p className="mt-3 text-sm text-gray-600">
+                  {order.order_source === "pos" ? "Counter order" : "Online order"}
+                  {" · "}
+                  {order.order_type === "dine_in"
+                    ? "Dine-in"
+                    : order.order_type === "takeaway"
+                      ? "Takeaway"
+                      : "Pickup"}
                 </p>
+
+                {order.order_type === "dine_in" && (
+                  <p className="mt-2 inline-block rounded-md bg-amber-100 px-3 py-2 text-lg font-bold text-amber-950">
+                    {order.table_number !== null
+                      ? `Table ${order.table_number}`
+                      : "Table not assigned"}
+                  </p>
+                )}
+
+                <p className="mt-3 font-semibold capitalize">{order.status}</p>
 
                 <ul className="mt-4 space-y-4 border-t pt-4">
                   {itemsResult.rows

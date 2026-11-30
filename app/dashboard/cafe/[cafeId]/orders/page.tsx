@@ -12,10 +12,13 @@ type Props = {
 
 type Order = {
   id: string;
-  customer_name: string;
-  customer_phone: string;
+  customer_name: string | null;
+  customer_phone: string | null;
   status: string;
   total: string;
+  order_source: string;
+  order_type: string;
+  table_number: number | null;
 };
 
 type OrderItem = {
@@ -58,21 +61,26 @@ async function OrdersContent({ params }: Props) {
 
   const ordersResult = await db.query<Order>(
     `SELECT orders.id, orders.customer_name, orders.customer_phone,
-            orders.status, orders.total
-     FROM cafe_order AS orders
-     JOIN cafe_member AS member ON member.cafe_id = orders.cafe_id
-     WHERE orders.cafe_id::text = $1 
-      AND member.user_id = $2
-      AND member.role IN ('owner', 'staff')
-     ORDER BY orders.created_at DESC, orders.id DESC
-     LIMIT 50`,
+          orders.status, orders.total,
+          orders.order_source, orders.order_type,
+          dining_table.table_number
+   FROM cafe_order AS orders
+   JOIN cafe_member AS member ON member.cafe_id = orders.cafe_id
+   LEFT JOIN cafe_table AS dining_table
+     ON dining_table.id = orders.table_id
+    AND dining_table.cafe_id = orders.cafe_id
+   WHERE orders.cafe_id::text = $1
+     AND member.user_id = $2
+     AND member.role IN ('owner', 'staff')
+   ORDER BY orders.created_at DESC, orders.id DESC
+   LIMIT 50`,
     [cafeId, session.user.id],
   );
 
   const orderIds = ordersResult.rows.map((order) => order.id);
 
   const itemsResult = await db.query<OrderItem>(
-  `SELECT item.id, item.order_id, item.item_name,
+    `SELECT item.id, item.order_id, item.item_name,
           item.unit_price, item.quantity
    FROM order_item AS item
    JOIN cafe_order AS orders ON orders.id = item.order_id
@@ -82,8 +90,8 @@ async function OrdersContent({ params }: Props) {
      AND member.user_id = $3
      AND member.role IN ('owner', 'staff')
    ORDER BY item.id`,
-  [orderIds, cafeId, session.user.id],
-);
+    [orderIds, cafeId, session.user.id],
+  );
 
   return (
     <main className="mx-auto max-w-5xl p-6">
@@ -110,10 +118,33 @@ async function OrdersContent({ params }: Props) {
               </p>
 
               <h2 className="mt-3 text-lg font-semibold">
-                {order.customer_name}
+                {order.customer_name ?? "Walk-in customer"}
               </h2>
-              <p className="text-sm">{order.customer_phone}</p>
 
+              {order.customer_phone && (
+                <p className="text-sm">{order.customer_phone}</p>
+              )}
+
+              <p className="mt-2 text-sm text-gray-600">
+                {order.order_source === "pos"
+                  ? "Counter order"
+                  : "Online order"}
+                {" · "}
+                {order.order_type === "dine_in"
+                  ? "Dine-in"
+                  : order.order_type === "takeaway"
+                    ? "Takeaway"
+                    : "Pickup"}
+              </p>
+
+              {order.order_type === "dine_in" && (
+                <p className="mt-3 inline-block rounded-md bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-950">
+                  {order.table_number !== null
+                    ? `Table ${order.table_number}`
+                    : "Table not assigned"}
+                </p>
+              )}
+              
               <p className="mt-3 font-medium capitalize">
                 Status: {order.status}
               </p>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { setMenuItemAvailability } from "./actions";
 
 type Props = {
@@ -45,24 +46,37 @@ export default function AvailabilityButton({
     }
   }
 
+  const buttonLabel = isAvailable
+    ? "Mark unavailable"
+    : "Mark available";
+
   return (
-    <div className="mt-3">
+    <div className="relative shrink-0">
       <button
         type="button"
         onClick={handleClick}
         disabled={isLoading}
-        className="rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:opacity-50"
+        title={buttonLabel}
+        aria-label={buttonLabel}
+        className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#ded4c7] text-[#8d4a11] transition hover:bg-[#ede0cf] disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {isLoading
-          ? "Updating..."
-          : isAvailable
-            ? "Mark unavailable"
-            : "Mark available"}
+        {isLoading ? (
+          <Loader2 size={18} className="animate-spin" />
+        ) : isAvailable ? (
+          <EyeOff size={18} />
+        ) : (
+          <Eye size={18} />
+        )}
       </button>
 
-      <p role="status" className="mt-1 text-sm">
-        {message}
-      </p>
+      {message && (
+        <p
+          role="alert"
+          className="absolute right-0 top-full z-10 mt-2 w-48 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 shadow-sm"
+        >
+          {message}
+        </p>
+      )}
     </div>
   );
 }
