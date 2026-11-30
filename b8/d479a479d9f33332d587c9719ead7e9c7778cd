@@ -1,0 +1,109 @@
+app/menu/[cafeId]/checkout-form.tsx
+  h_2a225fa833201f 7,13,21,51,92,97,99-103,105-117,120,122,124-131,138,140-141,144-145,148,152-159,168,170-171,174-189,191-197,199,201-204,206-220,223,227,229-232,237-241,244-254,257
+  h_2a225fa833201f 91,95-96,98,118-119,121,132-137,139,146-147,149,160-167,169,190,205
+app/menu/[cafeId]/actions.ts
+  h_2a225fa833201f 10,47-55,152-169,219-224
+  h_2a225fa833201f 218,225
+app/dashboard/cafe/[cafeId]/add-menu-item-button.tsx
+  h_2a225fa833201f 1-41
+app/dashboard/cafe/[cafeId]/tables/actions.ts
+  h_2a225fa833201f 1-54
+app/dashboard/cafe/[cafeId]/modal.tsx
+  h_2a225fa833201f 1-81
+app/menu/[cafeId]/menu-with-cart.tsx
+  h_2a225fa833201f 6-13,37,41,43,46-48,50,67-71,73,75-93,98,102,104-106,111,113,118-119,121,123-130,133-134,137-138,142-159,168-169,171-186,194-201,203,211,217,222-246,249,251-280,286-294,304-312,323-326,328,333-335,337-350,352,379
+  s_8ad17c3e128483::t_48af4cb34d3fa9 27,31,355,363-367
+  h_2a225fa833201f 49,107-110,112,114-117,122,131-132,135-136,160-167,170,202,281-285,295-303,327,329-332,336
+app/dashboard/cafe/[cafeId]/kitchen/page.tsx
+  s_8ad17c3e128483::t_f5ed3498d770fd 128-135,138-145
+  h_2a225fa833201f 16-18,59-66
+  s_8ad17c3e128483::t_a402954298fe09 146-147
+  s_8ad17c3e128483::t_91784fe56a523d 67-72,101,175
+app/dashboard/cafe/[cafeId]/layout.tsx
+  h_2a225fa833201f 1-73
+database/migrations/010_add_order_tables.sql
+  h_2a225fa833201f 1-38
+database/migrations/009_create_cafe_tables.sql
+  h_2a225fa833201f 1-9
+app/dashboard/cafe/[cafeId]/pos/pos-terminal.tsx
+  h_2a225fa833201f 1-235
+app/dashboard/cafe/[cafeId]/availability-button.tsx
+  h_2a225fa833201f 5,49-52,54,59-61,63-69,72-75,77-79
+  h_2a225fa833201f 76
+app/dashboard/cafe/[cafeId]/orders/page.tsx
+  h_2a225fa833201f 15-16,19-21,64-71,121,124-147
+  h_2a225fa833201f 72-76,83,93-94
+app/page.tsx
+  h_2a225fa833201f 1-5,8-30,32-55,58-99
+  h_2a225fa833201f 31,100-101
+database/migrations/008_allow_guest_pos_details.sql
+  h_2a225fa833201f 1-17
+app/dashboard/cafe/[cafeId]/pos/page.tsx
+  h_2a225fa833201f 1-84
+app/dashboard/cafe/[cafeId]/tables/table-form.tsx
+  h_2a225fa833201f 1-87
+app/menu/[cafeId]/page.tsx
+  h_2a225fa833201f 4-6,11-13,17-18,24,31-32,35,45-71,88-105,107-158,161,170
+  s_8ad17c3e128483::t_48af4cb34d3fa9 164
+  s_8ad17c3e128483::t_6b5fb7f81daec3 165
+  h_2a225fa833201f 16,19,22-23,25,30,33,87,106,159-160,162-163
+app/dashboard/cafe/[cafeId]/sidebar.tsx
+  h_2a225fa833201f 1-150
+app/dashboard/cafe/[cafeId]/menu-item-form.tsx
+  h_2a225fa833201f 6,25,30,33-34,37,40,48,56,61,63-64,67,73,80-81,83-84,87-89,92-99,103,105-106,108-109,113,120,125-127,129-130,140-153,163,165-166,169-177,179-200,207-211,213,216-221,223-224,226-231,233,235,237-238,242-250,252-257
+  h_2a225fa833201f 22-24,26,36,38,62,65-66,68,82,90-91,100-102,104,107,110-112,128,131-133,135-139,154-162,164,178,201-206,212,225,232,239-241,258,262
+app/dashboard/cafe/[cafeId]/delete-menu-item-button.tsx
+  h_2a225fa833201f 3,5,7,21-22,25,27-28,30-32,34-35,37,49,53,56,62,65-72,74,77-133,135-141
+  h_2a225fa833201f 52,54,134
+app/dashboard/cafe/[cafeId]/dashboard-shell.tsx
+  h_2a225fa833201f 1-104
+app/globals.css
+  h_2a225fa833201f 5
+app/menu/[cafeId]/cart-modal.tsx
+  h_2a225fa833201f 1-76
+app/dashboard/cafe/[cafeId]/pos/actions.ts
+  h_2a225fa833201f 1-228
+app/dashboard/cafe/[cafeId]/page.tsx
+  h_2a225fa833201f 65-67,69-76,78-83,85-90,93-94,96,98-117
+  h_2a225fa833201f 118
+app/layout.tsx
+  h_2a225fa833201f 4,12-13,16-17,22-23
+  h_2a225fa833201f 14-15
+app/dashboard/cafe/[cafeId]/tables/page.tsx
+  h_2a225fa833201f 1-104
+database/migrations/007_add_order_source_and_type.sql
+  h_2a225fa833201f 1-25
+app/dashboard/cafe/[cafeId]/menu/page.tsx
+  h_2a225fa833201f 1-77,79-215
+  h_2a225fa833201f 78
+app/dashboard/cafe/[cafeId]/menu-item-editor.tsx
+  h_2a225fa833201f 4-5,22,25-27,29-30,34-38,42-43,45
+  h_2a225fa833201f 39-41
+package-lock.json
+  h_2a225fa833201f 14,1892,3179,5459-5473
+package.json
+  h_2a225fa833201f 15
+public/blendhub-logo.svg
+  h_2a225fa833201f 2,6,10,12-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b8d479a479d9f33332d587c9719ead7e9c7778cd",
+  "prompts": {},
+  "humans": {
+    "h_2a225fa833201f": {
+      "author": "Prabish Shrestha <prabishrestha581@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_8ad17c3e128483": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f16c-719e-7102-b28c-7d7a9a160204",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Prabish Shrestha <prabishrestha581@gmail.com>"
+    }
+  }
+}
