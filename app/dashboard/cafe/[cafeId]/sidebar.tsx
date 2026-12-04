@@ -76,7 +76,7 @@ export default function Sidebar({
   ];
 
   return (
-    <aside className="flex h-full w-full shrink-0 flex-col overflow-y-auto border-r border-[#eddbc3] bg-[#eddbc3] p-5 text-[#2b1709] lg:w-64">
+    <aside className="flex h-full w-full shrink-0 flex-col overflow-y-auto border-r border-[#eddbc3] bg-[#e9c99f] p-5 text-[#2b1709] lg:w-64">
       {/* Brand */}
       <div className="mb-8 flex items-center justify-center pb-2 pt-8 lg:py-2">
         <Image
@@ -90,7 +90,7 @@ export default function Sidebar({
       </div>
 
       {/* Cafe information */}
-      <div className="mb-8 rounded-xl bg-[#c88a48] p-4">
+      <div className="mb-8 rounded-xl bg-[#c99e70] p-4">
         <p className="text-xs text-white/90">CURRENT WORKSPACE</p>
 
         <h2 className="mt-2 truncate font-semibold">{cafeName}</h2>
@@ -123,7 +123,7 @@ export default function Sidebar({
                 aria-current={isActive ? "page" : undefined}
                 className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm transition-colors ${
                   isActive
-                    ? "bg-[#c88a48] font-medium text-white"
+                    ? "bg-[#c99e70] font-medium text-white"
                     : "text-[#2b1709] hover:bg-[#e0b98d]"
                 }`}
               >

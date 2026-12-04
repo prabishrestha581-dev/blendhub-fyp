@@ -9,6 +9,7 @@ type PosOrderInput = {
   cafeId: string;
   requestId: string;
   orderType: "dine_in" | "takeaway";
+  tableId: string | null;
   items: { id: string; quantity: number }[];
 };
 
@@ -53,6 +54,17 @@ export async function createPosOrder(
 
   if (input.orderType !== "dine_in" && input.orderType !== "takeaway") {
     return { error: "Choose dine-in or takeaway." };
+  }
+
+  if (
+    input.orderType === "dine_in" &&
+    (typeof input.tableId !== "string" || !uuidPattern.test(input.tableId))
+  ) {
+    return { error: "Choose a valid table for dine-in orders." };
+  }
+
+  if (input.orderType === "takeaway" && input.tableId !== null) {
+    return { error: "Takeaway orders cannot have a table." };
   }
 
   if (
@@ -110,17 +122,22 @@ export async function createPosOrder(
 
     const inserted = await client.query<{ id: string }>(
       `INSERT INTO cafe_order (
-         cafe_id, request_id, customer_name, customer_phone,
-         status, total, order_source, order_type, created_by_user_id
-       )
-       VALUES ($1, $2, NULL, NULL, 'accepted', 0, 'pos', $3, $4)
-       ON CONFLICT (cafe_id, request_id) DO NOTHING
-       RETURNING id`,
+     cafe_id, request_id, customer_name, customer_phone,
+     status, total, order_source, order_type,
+     created_by_user_id, table_id
+   )
+   VALUES (
+     $1, $2, NULL, NULL,
+     'accepted', 0, 'pos', $3, $4, $5
+   )
+   ON CONFLICT (cafe_id, request_id) DO NOTHING
+   RETURNING id`,
       [
         input.cafeId,
         input.requestId,
         input.orderType,
         session.user.id,
+        input.tableId,
       ],
     );
 
@@ -151,6 +168,24 @@ export async function createPosOrder(
     }
 
     const orderId = inserted.rows[0].id;
+
+    if (input.orderType === "dine_in") {
+      const table = await client.query(
+        `SELECT id
+     FROM cafe_table
+     WHERE id = $1
+       AND cafe_id = $2
+       AND is_active = true
+     FOR SHARE`,
+        [input.tableId, input.cafeId],
+      );
+
+      if (table.rows.length === 0) {
+        throw new PosOrderError(
+          "The selected table is unavailable or does not belong to this café.",
+        );
+      }
+    }
 
     const menu = await client.query<{
       id: string;
@@ -183,8 +218,7 @@ export async function createPosOrder(
 
       const quantity = quantities.get(item.id)!;
       const [rupees, paisa = ""] = item.price.split(".");
-      const unitPaisa =
-        Number(rupees) * 100 + Number(paisa.padEnd(2, "0"));
+      const unitPaisa = Number(rupees) * 100 + Number(paisa.padEnd(2, "0"));
 
       totalPaisa += unitPaisa * quantity;
 
@@ -198,10 +232,10 @@ export async function createPosOrder(
 
     const total = (totalPaisa / 100).toFixed(2);
 
-    await client.query(
-      `UPDATE cafe_order SET total = $1 WHERE id = $2`,
-      [total, orderId],
-    );
+    await client.query(`UPDATE cafe_order SET total = $1 WHERE id = $2`, [
+      total,
+      orderId,
+    ]);
 
     await client.query("COMMIT");
 

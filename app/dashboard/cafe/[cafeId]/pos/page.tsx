@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -46,9 +45,10 @@ async function PosContent({ params }: Props) {
     category: string;
     price: string;
     is_available: boolean;
+    image_url: string | null;
   }>(
     `SELECT item.id, item.name, item.category,
-            item.price, item.is_available
+            item.price, item.is_available, item.image_url
      FROM menu_item AS item
      JOIN cafe_member AS member ON member.cafe_id = item.cafe_id
      WHERE item.cafe_id::text = $1
@@ -58,27 +58,38 @@ async function PosContent({ params }: Props) {
     [cafeId, session.user.id],
   );
 
-  return (
-    <main className="min-h-screen bg-[#faf6ee] p-6 text-[#2b1709]">
-      <div className="mx-auto max-w-6xl">
-        <Link
-          href={`/dashboard/cafe/${cafeId}`}
-          className="text-sm text-blue-700 hover:underline"
-        >
-          Back to café
-        </Link>
+  const tableResult = await db.query<{
+    id: string;
+    table_number: number;
+  }>(
+    `SELECT id, table_number
+   FROM cafe_table
+   WHERE cafe_id = $1
+     AND is_active = true
+   ORDER BY table_number`,
+    [cafeId],
+  );
 
-        <h1 className="mt-4 text-2xl font-bold">POS — {cafe.name}</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Create walk-in orders. Payment recording will be added next.
+  return (
+    <div className="w-full text-[#2b1709]">
+      <div className="mb-6">
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#a85520]">
+          Point of sale
         </p>
 
-        <PosTerminal
-          key={cafeId}
-          cafeId={cafeId}
-          items={menuResult.rows}
-        />
+        <h1 className="mt-2 text-2xl font-bold sm:text-3xl">POS Terminal</h1>
+
+        <p className="mt-2 text-sm text-stone-500">
+          Create and manage walk-in orders for {cafe.name}.
+        </p>
       </div>
-    </main>
+
+      <PosTerminal
+        key={cafeId}
+        cafeId={cafeId}
+        items={menuResult.rows}
+        tables={tableResult.rows}
+      />
+    </div>
   );
 }
