@@ -1,0 +1,20 @@
+app/dashboard/cafe/[cafeId]/kitchen/kitchen-board.tsx
+  h_2a225fa833201f 1-224
+app/dashboard/cafe/[cafeId]/kitchen/page.tsx
+  h_2a225fa833201f 6,18,60-61,70,72-73,95-103
+  h_2a225fa833201f 71,74,94,105
+app/dashboard/cafe/[cafeId]/kitchen/kitchen-order-buttons.tsx
+  h_2a225fa833201f 56,61,67,70-71,74
+  h_2a225fa833201f 72-73,77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a6e4b0228eb9f480e5f8276d69663f56851a76dc",
+  "prompts": {},
+  "humans": {
+    "h_2a225fa833201f": {
+      "author": "Prabish Shrestha <prabishrestha581@gmail.com>"
+    }
+  }
+}
