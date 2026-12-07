@@ -53,23 +53,25 @@ export default function KitchenOrderButtons({
   if (!nextStatus) return null;
 
   return (
-    <div className="mt-5">
+    <div className="mt-4">
       <button
         type="button"
         onClick={handleUpdate}
         disabled={isLoading}
-        className="w-full rounded-lg bg-[#2b1709] px-4 py-3 font-semibold text-white disabled:opacity-50"
+        className="flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-[#a85520] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isLoading
           ? "Updating..."
           : status === "accepted"
             ? "Start preparing"
-            : "Mark ready"}
+            : "Mark as ready"}
       </button>
 
-      <p role="status" className="mt-2 text-sm text-red-700">
-        {message}
-      </p>
+      {message && (
+        <p role="alert" className="mt-3 text-xs leading-relaxed text-red-700">
+          {message}
+        </p>
+      )}
     </div>
   );
 }

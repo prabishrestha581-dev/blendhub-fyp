@@ -1,10 +1,9 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import KitchenOrderButtons from "./kitchen-order-buttons";
+import KitchenBoard from "./kitchen-board";
 
 type Props = {
   params: Promise<{ cafeId: string }>;
@@ -16,6 +15,7 @@ type KitchenOrder = {
   order_source: string;
   order_type: string;
   table_number: number | null;
+  created_at: Date;
 };
 
 type KitchenItem = {
@@ -57,8 +57,8 @@ async function KitchenContent({ params }: Props) {
 
   const ordersResult = await db.query<KitchenOrder>(
     `SELECT orders.id, orders.status,
-          orders.order_source, orders.order_type,
-          dining_table.table_number
+       orders.order_source, orders.order_type,
+       orders.created_at, dining_table.table_number
    FROM cafe_order AS orders
    JOIN cafe_member AS member ON member.cafe_id = orders.cafe_id
    LEFT JOIN cafe_table AS dining_table
@@ -67,8 +67,11 @@ async function KitchenContent({ params }: Props) {
    WHERE orders.cafe_id::text = $1
      AND member.user_id = $2
      AND member.role IN ('owner', 'staff', 'kitchen')
-     AND orders.status IN ('accepted', 'preparing')
-   ORDER BY orders.created_at ASC, orders.id ASC
+     AND orders.status IN ('accepted', 'preparing', 'ready')
+   ORDER BY
+    CASE WHEN orders.status = 'ready' THEN 1 ELSE 0 END,
+    orders.created_at ASC,
+    orders.id ASC
    LIMIT 50`,
     [cafeId, session.user.id],
   );
@@ -88,88 +91,15 @@ async function KitchenContent({ params }: Props) {
     [orderIds, cafeId, session.user.id],
   );
 
-  return (
-    <main className="min-h-screen bg-[#faf6ee] p-6 text-[#2b1709]">
-      <div className="mx-auto max-w-7xl">
-        <Link
-          href={`/dashboard/cafe/${cafeId}`}
-          className="text-sm text-blue-700 hover:underline"
-        >
-          Back to café
-        </Link>
-
-        <h1 className="mt-4 text-3xl font-bold">Kitchen — {cafe.name}</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Oldest 50 active orders first. Refresh your browser for new orders.
-        </p>
-
-        {ordersResult.rows.length === 0 ? (
-          <p className="mt-8 rounded-xl border bg-white p-6">
-            No orders waiting for preparation.
-          </p>
-        ) : (
-          <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {ordersResult.rows.map((order) => (
-              <article
-                key={order.id}
-                className={`rounded-xl border-2 bg-white p-5 ${
-                  order.status === "preparing"
-                    ? "border-orange-400"
-                    : "border-blue-300"
-                }`}
-              >
-                <h2 className="text-lg font-semibold">
-                  Order {order.id.slice(0, 8)}
-                </h2>
-                <p className="mt-1 break-all text-xs text-gray-500">
-                  Full reference: {order.id}
-                </p>
-
-                <p className="mt-3 text-sm text-gray-600">
-                  {order.order_source === "pos" ? "Counter order" : "Online order"}
-                  {" · "}
-                  {order.order_type === "dine_in"
-                    ? "Dine-in"
-                    : order.order_type === "takeaway"
-                      ? "Takeaway"
-                      : "Pickup"}
-                </p>
-
-                {order.order_type === "dine_in" && (
-                  <p className="mt-2 inline-block rounded-md bg-amber-100 px-3 py-2 text-lg font-bold text-amber-950">
-                    {order.table_number !== null
-                      ? `Table ${order.table_number}`
-                      : "Table not assigned"}
-                  </p>
-                )}
-
-                <p className="mt-3 font-semibold capitalize">{order.status}</p>
-
-                <ul className="mt-4 space-y-4 border-t pt-4">
-                  {itemsResult.rows
-                    .filter((item) => item.order_id === order.id)
-                    .map((item) => (
-                      <li key={item.id} className="flex items-start gap-3">
-                        <span className="rounded-md bg-[#f0e8dc] px-3 py-1 text-2xl font-bold">
-                          {item.quantity}×
-                        </span>
-                        <span className="pt-1 text-lg font-medium">
-                          {item.item_name}
-                        </span>
-                      </li>
-                    ))}
-                </ul>
-
-                <KitchenOrderButtons
-                  cafeId={cafeId}
-                  orderId={order.id}
-                  status={order.status}
-                />
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-    </main>
+    return (
+    <KitchenBoard
+      key={cafeId}
+      cafeId={cafeId}
+      orders={ordersResult.rows.map((order) => ({
+        ...order,
+        created_at: order.created_at.toISOString(),
+      }))}
+      items={itemsResult.rows}
+    />
   );
 }
