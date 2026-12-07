@@ -13,15 +13,11 @@ type Props = {
 const nextSteps: Record<string, { status: string; label: string }> = {
   pending: { status: "accepted", label: "Accept order" },
   accepted: { status: "preparing", label: "Start preparing" },
-  preparing: { status: "ready", label: "Mark ready" },
+  preparing: { status: "ready", label: "Mark as ready" },
   ready: { status: "completed", label: "Mark collected" },
 };
 
-export default function OrderStatusButtons({
-  cafeId,
-  orderId,
-  status,
-}: Props) {
+export default function OrderStatusButtons({ cafeId, orderId, status }: Props) {
   const router = useRouter();
   const submitting = useRef(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -68,34 +64,34 @@ export default function OrderStatusButtons({
   if (!nextStep && !canCancel) return null;
 
   return (
-    <div className="mt-4">
-      <div className="flex flex-wrap gap-2">
-        {nextStep && (
-          <button
-            type="button"
-            onClick={() => handleUpdate(nextStep.status)}
-            disabled={isLoading}
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {isLoading ? "Updating..." : nextStep.label}
-          </button>
-        )}
+    <div className="space-y-3 border-t border-[#e7dfd4] pt-4">
+      {nextStep && (
+        <button
+          type="button"
+          onClick={() => handleUpdate(nextStep.status)}
+          disabled={isLoading}
+          className="flex min-h-11 w-full items-center justify-center rounded-md bg-[#a85520] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isLoading ? "Updating..." : nextStep.label}
+        </button>
+      )}
 
-        {canCancel && (
-          <button
-            type="button"
-            onClick={() => handleUpdate("cancelled")}
-            disabled={isLoading}
-            className="rounded-md border border-red-300 px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
-          >
-            Cancel order
-          </button>
-        )}
-      </div>
+      {canCancel && (
+        <button
+          type="button"
+          onClick={() => handleUpdate("cancelled")}
+          disabled={isLoading}
+          className="w-full rounded-md px-4 py-2.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Cancel order
+        </button>
+      )}
 
-      <p role="status" className="mt-2 text-sm">
-        {message}
-      </p>
+      {message && (
+        <p role="alert" className="text-xs leading-relaxed text-red-700">
+          {message}
+        </p>
+      )}
     </div>
   );
 }
