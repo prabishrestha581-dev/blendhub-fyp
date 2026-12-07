@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { createPosOrder } from "./actions";
+import { generateRequestId } from "@/lib/generate-request-id";
 
 import {
   Plus,
@@ -116,7 +117,7 @@ export default function PosTerminal({
 
     const request = pendingOrder ?? {
       cafeId,
-      requestId: crypto.randomUUID(),
+      requestId: generateRequestId(),
       orderType,
       tableId: orderType === "dine_in" ? selectedTableId : null,
       items: cartItems.map((item) => ({

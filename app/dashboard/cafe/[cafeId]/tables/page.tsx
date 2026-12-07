@@ -1,10 +1,11 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import TableForm from "./table-form";
+import TableStatusButton from "./table-status-button";
+import TableQRButton from "./table-qr-button";
 
 type Props = {
   params: Promise<{ cafeId: string }>;
@@ -57,48 +58,75 @@ async function TablesContent({ params }: Props) {
   );
 
   return (
-    <main className="mx-auto max-w-4xl p-6">
-      <Link
-        href={`/dashboard/cafe/${cafeId}`}
-        className="text-sm text-blue-700 hover:underline"
-      >
-        Back to café
-      </Link>
+    <div className="w-full text-[#2b1709]">
+      {/* Page heading */}
+      <div>
+        <h1 className="text-2xl font-semibold sm:text-3xl">Tables</h1>
 
-      <h1 className="mt-4 text-2xl font-semibold">
-        Tables — {cafe.name}
-      </h1>
+        <p className="mt-1 text-sm text-stone-500">
+          Manage dining tables for {cafe.name}.
+        </p>
+      </div>
 
-      <p className="mt-2 text-sm text-gray-600">
-        Add the tables customers will order from.
-      </p>
-
+      {/* Add table form */}
       <TableForm cafeId={cafeId} />
 
+      {/* Table list */}
       <section className="mt-8">
-        <h2 className="text-xl font-semibold">Your tables</h2>
+        <div className="flex items-center justify-between border-b border-[#e7dfd4] pb-3">
+          <h2 className="text-lg font-medium">Your tables</h2>
+
+          <span className="text-sm text-stone-500">
+            {tablesResult.rows.length} tables
+          </span>
+        </div>
 
         {tablesResult.rows.length === 0 ? (
-          <p className="mt-3 text-gray-600">No tables added yet.</p>
+          <div className="mt-4 rounded-lg border border-dashed border-[#ded4c7] py-12 text-center">
+            <p className="text-sm text-stone-500">No tables added yet.</p>
+          </div>
         ) : (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-4">
             {tablesResult.rows.map((table) => (
               <article
                 key={table.id}
-                className="rounded-xl border border-gray-200 p-5"
+                className="min-w-0 rounded-lg border border-[#e7dfd4] bg-white p-4"
               >
                 <h3 className="text-lg font-semibold">
                   Table {table.table_number}
                 </h3>
 
-                <p className="mt-2 text-sm text-gray-600">
-                  {table.is_active ? "Active" : "Inactive"}
-                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      table.is_active ? "bg-green-600" : "bg-stone-400"
+                    }`}
+                  />
+
+                  <span className="text-sm text-stone-500">
+                    {table.is_active ? "Active" : "Inactive"}
+                  </span>
+                </div>
+
+                {table.is_active && (
+                  <TableQRButton
+                    cafeId={cafeId}
+                    tableId={table.id}
+                    tableNumber={table.table_number}
+                  />
+                )}
+
+                <TableStatusButton
+                  cafeId={cafeId}
+                  tableId={table.id}
+                  tableNumber={table.table_number}
+                  isActive={table.is_active}
+                />
               </article>
             ))}
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 import { placeOrder } from "./actions";
 import { validateCustomerDetails } from "@/lib/customer-validation";
+import { generateRequestId } from "@/lib/generate-request-id";
 import { UserRound, Phone, ShoppingBag, Armchair, ArrowRight, Loader2, ShieldCheck, AlertCircle,} from "lucide-react";
 
 type OrderInput = Parameters<typeof placeOrder>[0];
@@ -49,7 +50,7 @@ export default function CheckoutForm({
     const order = pendingOrder ?? {
       cafeId,
       tableId: table?.id ?? null,
-      requestId: crypto.randomUUID(),
+      requestId: generateRequestId(),
       customerName: customer.name,
       customerPhone: customer.phone,
       items: items.map((item) => ({ ...item })),
@@ -89,7 +90,7 @@ export default function CheckoutForm({
   }
 
     const inputClass =
-    "w-full rounded-lg border border-[#ded4c7] bg-[#faf6ee]/40 py-3 pl-11 pr-3 text-sm text-[#2b1709] outline-none transition placeholder:text-stone-400 focus:border-[#a85520] focus:ring-2 focus:ring-[#a85520]/15 disabled:cursor-not-allowed disabled:opacity-60";
+    "w-full rounded-lg border border-[#ded4c7] bg-[#faf6ee]/40 py-3 pl-11 pr-3 text-base text-[#2b1709] outline-none transition placeholder:text-stone-400 focus:border-[#a85520] focus:ring-2 focus:ring-[#a85520]/15 disabled:cursor-not-allowed disabled:opacity-60";
 
   return (
     <form
@@ -117,7 +118,7 @@ export default function CheckoutForm({
       <div className="space-y-2">
         <label
           htmlFor="customer-name"
-          className="text-sm font-medium"
+          className="text-base font-medium"
         >
           Full name
         </label>
@@ -145,7 +146,7 @@ export default function CheckoutForm({
       <div className="space-y-2">
         <label
           htmlFor="customer-phone"
-          className="text-sm font-medium"
+          className="text-base font-medium"
         >
           Phone number
         </label>
@@ -182,7 +183,7 @@ export default function CheckoutForm({
         </div>
 
         <div>
-          <p className="text-sm font-semibold text-[#2b1709]">
+          <p className="text-base font-semibold text-[#2b1709]">
             {table
               ? `Dine-in · Table ${table.table_number}`
               : "Pickup order"}
@@ -198,7 +199,7 @@ export default function CheckoutForm({
 
       {/* Retry information */}
       {pendingOrder && !isLoading && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-base text-amber-800">
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
 
           <p>
@@ -212,7 +213,7 @@ export default function CheckoutForm({
       {message && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-base text-red-700"
         >
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
 
@@ -224,7 +225,7 @@ export default function CheckoutForm({
       <button
         type="submit"
         disabled={isLoading || items.length === 0}
-        className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#a85520] px-4 py-4 text-sm font-medium text-white transition hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#a85520] px-4 py-4 text-base font-medium text-white transition hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isLoading && (
           <Loader2 size={18} className="animate-spin" />
