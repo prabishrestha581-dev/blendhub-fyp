@@ -1,0 +1,22 @@
+app/dashboard/cafe/[cafeId]/orders/orders-board.tsx
+  h_2a225fa833201f 1-318
+app/dashboard/cafe/[cafeId]/orders/order-details-modal.tsx
+  h_2a225fa833201f 1-239
+app/dashboard/cafe/[cafeId]/orders/order-status-buttons.tsx
+  h_2a225fa833201f 16,67,73,84,90-91,94
+  h_2a225fa833201f 20,68-72,74-83,85-89,92-93,97
+app/dashboard/cafe/[cafeId]/orders/page.tsx
+  h_2a225fa833201f 6,21,66,97-105
+  h_2a225fa833201f 64-65,96,107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fd3c6c5e958c3526c96a50cf9299b8d029a87fb1",
+  "prompts": {},
+  "humans": {
+    "h_2a225fa833201f": {
+      "author": "Prabish Shrestha <prabishrestha581@gmail.com>"
+    }
+  }
+}
