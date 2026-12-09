@@ -1,0 +1,37 @@
+app/dashboard/cafe/[cafeId]/order-activity-chart.tsx
+  h_2a225fa833201f 1-155
+app/dashboard/cafe/[cafeId]/date-range-filter.tsx
+  h_2a225fa833201f 1-64
+app/dashboard/cafe/[cafeId]/trending-items.tsx
+  h_2a225fa833201f 1-68
+app/dashboard/cafe/[cafeId]/page.tsx
+  h_2a225fa833201f 6-18,20-23,25-26,28-29,34,36,38,42-51,54,65,72-73,75-84,86-122,124-136,138-141,143-146,148-151,153-157,160-181,183-191,193-206
+  s_d6a14981a17054::t_97a71307bb6b66 123
+  h_2a225fa833201f 19,24,35,37,52-53,55,59-60,74,85,137,142,147,152
+app/dashboard/cafe/[cafeId]/analytics.ts
+  h_2a225fa833201f 1-11,35-147,155-160,172,178-180,183-184,186-189,191,197-205,216-324
+  s_d6a14981a17054::t_1d09c9ee87aba2 12-34,148-154,161-171,173-177,181-182,185,190,192-196,206-215
+app/dashboard/cafe/[cafeId]/recent-orders.tsx
+  h_2a225fa833201f 1-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8ea58376140ff5f241888dc9155b41d850764cd1",
+  "prompts": {},
+  "humans": {
+    "h_2a225fa833201f": {
+      "author": "Prabish Shrestha <prabishrestha581@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_d6a14981a17054": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a259cb-67de-7483-a259-114a9e900745",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Prabish Shrestha <prabishrestha581@gmail.com>"
+    }
+  }
+}
