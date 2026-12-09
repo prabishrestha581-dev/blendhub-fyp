@@ -1,0 +1,15 @@
+next.config.ts
+  h_2a225fa833201f 2,4-12,16-18
+  h_2a225fa833201f 3,15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f497286f84dfdda04453e4f513de28f664f89a95",
+  "prompts": {},
+  "humans": {
+    "h_2a225fa833201f": {
+      "author": "Prabish Shrestha <prabishrestha581@gmail.com>"
+    }
+  }
+}
