@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import KitchenOrderButtons from "./kitchen-order-buttons";
+import Link from "next/link";
+import { kitchenPageHref, type KitchenPages, type KitchenStatus } from "./kitchen-query";
 
 type KitchenOrder = {
   id: string;
@@ -24,6 +26,8 @@ type Props = {
   cafeId: string;
   orders: KitchenOrder[];
   items: KitchenItem[];
+  pages: KitchenPages;
+  hasNextPage: Record<KitchenStatus, boolean>;
 };
 
 type Filter = "all" | "accepted" | "preparing" | "ready";
@@ -33,8 +37,7 @@ const columns = [
   { label: "Preparing", value: "preparing" },
   { label: "Ready", value: "ready" },
 ] as const;
-``
-export default function KitchenBoard({ cafeId, orders, items }: Props) {
+export default function KitchenBoard({ cafeId, orders, items, pages, hasNextPage }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
 
   const router = useRouter();
@@ -80,7 +83,7 @@ export default function KitchenBoard({ cafeId, orders, items }: Props) {
           <h1 className="text-2xl font-semibold sm:text-3xl">Kitchen</h1>
 
           <p className="mt-1 text-sm text-stone-500">
-            {orders.length} orders displayed
+            {orders.length} orders displayed · up to 50 per status
           </p>
         </div>
 
@@ -137,14 +140,34 @@ export default function KitchenBoard({ cafeId, orders, items }: Props) {
                 <h2 className="text-sm font-semibold">{column.label}</h2>
 
                 <span className="text-sm tabular-nums text-stone-500">
-                  {columnOrders.length}
+                  {columnOrders.length} on this page
                 </span>
               </div>
+
+              <nav aria-label={`${column.label} order pages`} className="mt-3 flex items-center justify-between gap-3 text-sm">
+                {pages[column.value] > 1 ? (
+                  <Link
+                    href={kitchenPageHref(cafeId, pages, column.value, pages[column.value] - 1)}
+                    prefetch={false}
+                    scroll={false}
+                    className="text-[#a85520] underline"
+                  >Previous</Link>
+                ) : <span />}
+                <span className="text-xs text-stone-500">Page {pages[column.value]}</span>
+                {hasNextPage[column.value] ? (
+                  <Link
+                    href={kitchenPageHref(cafeId, pages, column.value, pages[column.value] + 1)}
+                    prefetch={false}
+                    scroll={false}
+                    className="text-[#a85520] underline"
+                  >Next</Link>
+                ) : <span />}
+              </nav>
 
               {/* Empty column */}
               {columnOrders.length === 0 ? (
                 <div className="mt-4 rounded-lg border border-dashed border-[#ded4c7] py-10 text-center">
-                  <p className="text-sm text-stone-500">No orders</p>
+                  <p className="text-sm text-stone-500">{pages[column.value] > 1 ? "No orders on this page. Use Previous to see earlier orders." : "No orders"}</p>
                 </div>
               ) : (
                 <div

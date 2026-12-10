@@ -68,7 +68,7 @@ function ResetPasswordForm() {
         {invalidLink ? (
           <div className="mt-6">
             <p>This reset link is missing or invalid.</p>
-            <Link href="/auth/forgot-password" className="mt-4 inline-block underline">
+            <Link href="/auth/login/forgot-password" className="mt-4 inline-block underline">
               Request a new link
             </Link>
           </div>

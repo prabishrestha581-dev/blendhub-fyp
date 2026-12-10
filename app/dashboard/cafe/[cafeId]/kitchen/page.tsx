@@ -4,9 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import KitchenBoard from "./kitchen-board";
+import { buildKitchenOrdersQuery, kitchenStatuses, KITCHEN_PAGE_SIZE, parseKitchenPages } from "./kitchen-query";
 
 type Props = {
   params: Promise<{ cafeId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 type KitchenOrder = {
@@ -25,15 +27,15 @@ type KitchenItem = {
   quantity: number;
 };
 
-export default function KitchenPage({ params }: Props) {
+export default function KitchenPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<p className="p-6">Loading kitchen orders...</p>}>
-      <KitchenContent params={params} />
+      <KitchenContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function KitchenContent({ params }: Props) {
+async function KitchenContent({ params, searchParams }: Props) {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -41,6 +43,7 @@ async function KitchenContent({ params }: Props) {
   if (!session) redirect("/auth/login");
 
   const { cafeId } = await params;
+  const pages = parseKitchenPages(await searchParams);
 
   const cafeResult = await db.query<{ name: string }>(
     `SELECT cafe.name
@@ -55,28 +58,17 @@ async function KitchenContent({ params }: Props) {
   const cafe = cafeResult.rows[0];
   if (!cafe) notFound();
 
-  const ordersResult = await db.query<KitchenOrder>(
-    `SELECT orders.id, orders.status,
-       orders.order_source, orders.order_type,
-       orders.created_at, dining_table.table_number
-   FROM cafe_order AS orders
-   JOIN cafe_member AS member ON member.cafe_id = orders.cafe_id
-   LEFT JOIN cafe_table AS dining_table
-     ON dining_table.id = orders.table_id
-    AND dining_table.cafe_id = orders.cafe_id
-   WHERE orders.cafe_id::text = $1
-     AND member.user_id = $2
-     AND member.role IN ('owner', 'staff', 'kitchen')
-     AND orders.status IN ('accepted', 'preparing', 'ready')
-   ORDER BY
-    CASE WHEN orders.status = 'ready' THEN 1 ELSE 0 END,
-    orders.created_at ASC,
-    orders.id ASC
-   LIMIT 50`,
-    [cafeId, session.user.id],
-  );
-
-  const orderIds = ordersResult.rows.map((order) => order.id);
+  // Each status gets its own limit and overflow row, so one queue cannot hide another.
+  const results = await Promise.all(kitchenStatuses.map((status) =>
+    db.query<KitchenOrder>(buildKitchenOrdersQuery(cafeId, session.user.id, status, pages[status])),
+  ));
+  const hasNextPage = {
+    accepted: results[0].rows.length > KITCHEN_PAGE_SIZE,
+    preparing: results[1].rows.length > KITCHEN_PAGE_SIZE,
+    ready: results[2].rows.length > KITCHEN_PAGE_SIZE,
+  };
+  const orders = results.flatMap((result) => result.rows.slice(0, KITCHEN_PAGE_SIZE));
+  const orderIds = orders.map((order) => order.id);
 
   const itemsResult = await db.query<KitchenItem>(
     `SELECT item.id, item.order_id, item.item_name, item.quantity
@@ -91,11 +83,13 @@ async function KitchenContent({ params }: Props) {
     [orderIds, cafeId, session.user.id],
   );
 
-    return (
+  return (
     <KitchenBoard
       key={cafeId}
       cafeId={cafeId}
-      orders={ordersResult.rows.map((order) => ({
+      pages={pages}
+      hasNextPage={hasNextPage}
+      orders={orders.map((order) => ({
         ...order,
         created_at: order.created_at.toISOString(),
       }))}

@@ -36,6 +36,7 @@ export async function addTeamMember(cafeId: string, formData: FormData) {
          AND owner.user_id = $4
          AND owner.role = 'owner'
          AND target.id <> owner.user_id
+         AND target."emailVerified" = true
        ON CONFLICT (cafe_id, user_id) DO NOTHING
        RETURNING user_id`,
       [cafeId, email, role, session.user.id],
@@ -44,7 +45,7 @@ export async function addTeamMember(cafeId: string, formData: FormData) {
     if (result.rows.length === 0) {
       return {
         error:
-          "Could not add this person. Check that you own this café and the email belongs to a registered user who is not already a member.",
+          "Could not add this person. Check that you own this café and the email belongs to a registered user with a verified email who is not already a member.",
       };
     }
 

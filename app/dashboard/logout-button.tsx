@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { LogOut } from "lucide-react";
 
 export default function LogoutButton() {
   const router = useRouter();
@@ -26,15 +27,25 @@ export default function LogoutButton() {
     }
   }
 
-  return (
-    <div className="mt-6">
+    return (
+    <div className="relative">
       <button
+        type="button"
         onClick={handleLogout}
-        className="rounded-md bg-blue-500 px-4 py-2 text-white"
+        className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#e7dfd4] bg-white px-4 text-sm font-medium text-[#2b1709] transition-colors hover:bg-[#faf6ee]"
       >
+        <LogOut size={16} />
         Logout
       </button>
-      <p role="status" className="mt-2 text-sm">{message}</p>
+
+      {message && (
+        <p
+          role="status"
+          className="absolute right-0 top-full z-10 mt-2 w-64 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"
+        >
+          {message}
+        </p>
+      )}
     </div>
   );
 }

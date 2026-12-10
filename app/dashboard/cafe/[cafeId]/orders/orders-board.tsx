@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { orderFilters, orderListHref, type OrderListFilters, type OrderFilter } from "./order-query";
 import { Search, X, ChevronRight } from "lucide-react";
 import OrderDetailsModal from "./order-details-modal";
 
@@ -29,23 +31,13 @@ type Props = {
   cafeId: string;
   orders: Order[];
   items: OrderItem[];
+  filters: OrderListFilters;
+  hasNextPage: boolean;
 };
 
-const statuses = [
-  "all",
-  "pending",
-  "accepted",
-  "preparing",
-  "ready",
-  "completed",
-  "cancelled",
-] as const;
-
-type Filter = (typeof statuses)[number];
-
-export default function OrdersBoard({ cafeId, orders, items }: Props) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPage }: Props) {
+  const [searchQuery, setSearchQuery] = useState(filters.query);
+  const filter = filters.status;
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   const router = useRouter();
@@ -83,25 +75,9 @@ export default function OrdersBoard({ cafeId, orders, items }: Props) {
     }).format(new Date(date));
   }
 
-  const filteredOrders = orders.filter((order) => {
-    const query = searchQuery.trim().toLowerCase();
-
-    const searchableText = [
-      order.id,
-      order.customer_name ?? "Walk-in customer",
-      order.customer_phone ?? "",
-      getOrderType(order),
-      order.order_source === "pos" ? "Counter order" : "Online order",
-    ]
-      .join(" ")
-      .toLowerCase();
-
-    const matchesSearch = searchableText.includes(query);
-
-    const matchesStatus = filter === "all" || order.status === filter;
-
-    return matchesSearch && matchesStatus;
-  });
+  function changeFilters(status: OrderFilter, query = searchQuery) {
+    router.replace(orderListHref(cafeId, { status, query: query.trim(), page: 1 }), { scroll: false });
+  }
 
   return (
     <div className="w-full text-[#2b1709]">
@@ -111,15 +87,16 @@ export default function OrdersBoard({ cafeId, orders, items }: Props) {
           <h1 className="text-2xl font-semibold sm:text-3xl">Orders</h1>
 
           <p className="mt-1 text-sm text-stone-500">
-            {orders.length} recent orders
+            {orders.length} orders on this page
           </p>
         </div>
 
-        <span className="text-xs text-stone-500">Newest first</span>
+        <span className="text-xs text-stone-500">{filter === "active" ? "Oldest active first" : "Newest first"}</span>
       </div>
 
       {/* Search */}
-      <div className="relative mt-6">
+      <form onSubmit={(event) => { event.preventDefault(); changeFilters(filter); }} className="relative mt-6 flex gap-2">
+        <div className="relative min-w-0 flex-1">
         <Search
           size={18}
           className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500"
@@ -128,6 +105,7 @@ export default function OrdersBoard({ cafeId, orders, items }: Props) {
         <input
           type="text"
           value={searchQuery}
+          maxLength={200}
           onChange={(event) => setSearchQuery(event.target.value)}
           aria-label="Search orders"
           placeholder="Search by reference, customer, phone or table..."
@@ -137,23 +115,25 @@ export default function OrdersBoard({ cafeId, orders, items }: Props) {
         {searchQuery && (
           <button
             type="button"
-            onClick={() => setSearchQuery("")}
+            onClick={() => { setSearchQuery(""); changeFilters(filter, ""); }}
             aria-label="Clear search"
             className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-[#2b1709]"
           >
             <X size={17} />
           </button>
         )}
-      </div>
+        </div>
+        <button type="submit" className="rounded-lg bg-[#a85520] px-4 py-2 text-sm font-medium text-white">Search</button>
+      </form>
 
       {/* Status filters */}
       <div className="mt-4 overflow-x-auto">
         <div className="inline-flex min-w-max gap-1 rounded-lg bg-[#ede0cf] p-1">
-          {statuses.map((status) => (
+          {orderFilters.map((status) => (
             <button
               key={status}
               type="button"
-              onClick={() => setFilter(status)}
+              onClick={() => changeFilters(status)}
               aria-pressed={filter === status}
               className={`rounded-md px-4 py-2 text-sm capitalize transition ${
                 filter === status
@@ -195,7 +175,7 @@ export default function OrdersBoard({ cafeId, orders, items }: Props) {
             </thead>
 
             <tbody className="divide-y divide-[#e7dfd4]">
-              {filteredOrders.map((order) => (
+              {orders.map((order) => (
                 <tr
                   key={order.id}
                   className="transition-colors hover:bg-[#faf6ee]/70"
@@ -271,7 +251,7 @@ export default function OrdersBoard({ cafeId, orders, items }: Props) {
                 </tr>
               ))}
 
-              {filteredOrders.length === 0 && (
+              {orders.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-14 text-center">
                     <p className="font-medium">No orders found</p>
@@ -284,7 +264,7 @@ export default function OrdersBoard({ cafeId, orders, items }: Props) {
                       type="button"
                       onClick={() => {
                         setSearchQuery("");
-                        setFilter("all");
+                        changeFilters("active", "");
                       }}
                       className="mt-4 text-sm font-medium text-[#a85520] hover:underline"
                     >
@@ -298,9 +278,15 @@ export default function OrdersBoard({ cafeId, orders, items }: Props) {
         </div>
 
         {/* Table footer */}
-        <div className="border-t border-[#e7dfd4] px-4 py-3 text-xs text-stone-500">
-          Showing {filteredOrders.length} of {orders.length} recent orders
-        </div>
+        <nav aria-label="Order pages" className="flex items-center justify-between gap-4 border-t border-[#e7dfd4] px-4 py-3 text-sm">
+          {filters.page > 1 ? (
+            <Link prefetch={false} scroll={false} href={orderListHref(cafeId, { ...filters, page: filters.page - 1 })} className="text-[#a85520] underline">Previous</Link>
+          ) : <span />}
+          <span className="text-xs text-stone-500">Page {filters.page} · {orders.length} orders</span>
+          {hasNextPage ? (
+            <Link prefetch={false} scroll={false} href={orderListHref(cafeId, { ...filters, page: filters.page + 1 })} className="text-[#a85520] underline">Next</Link>
+          ) : <span />}
+        </nav>
       </div>
 
       {/* Order details popup */}

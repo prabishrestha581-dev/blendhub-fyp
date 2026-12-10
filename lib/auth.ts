@@ -17,6 +17,7 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+    requireEmailVerification: true,
     revokeSessionsOnPasswordReset: true,
 
     sendResetPassword: async ({ user, url }) => {
@@ -39,6 +40,25 @@ export const auth = betterAuth({
           });
         } catch {
           console.error("Gmail password reset email could not be sent.");
+        }
+      });
+    },
+  },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      after(async () => {
+        try {
+          await transporter.sendMail({
+            from: { name: "BlendHub", address: process.env.GMAIL_USER! },
+            to: user.email,
+            subject: "Verify your BlendHub email",
+            text: `Verify your email to access BlendHub: ${url}`,
+          });
+        } catch {
+          console.error("Verification email could not be sent.");
         }
       });
     },

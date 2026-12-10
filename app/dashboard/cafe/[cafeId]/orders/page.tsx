@@ -4,9 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import OrdersBoard from "./orders-board";
+import { buildOrdersQuery, ORDER_PAGE_SIZE, parseOrderFilters } from "./order-query";
 
 type Props = {
   params: Promise<{ cafeId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 type Order = {
@@ -29,15 +31,15 @@ type OrderItem = {
   quantity: number;
 };
 
-export default function OrdersPage({ params }: Props) {
+export default function OrdersPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<p className="p-6">Loading orders...</p>}>
-      <OrdersContent params={params} />
+      <OrdersContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function OrdersContent({ params }: Props) {
+async function OrdersContent({ params, searchParams }: Props) {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -45,6 +47,7 @@ async function OrdersContent({ params }: Props) {
   if (!session) redirect("/auth/login");
 
   const { cafeId } = await params;
+  const filters = parseOrderFilters(await searchParams);
 
   const cafeResult = await db.query<{ name: string }>(
     `SELECT cafe.name
@@ -59,25 +62,10 @@ async function OrdersContent({ params }: Props) {
   const cafe = cafeResult.rows[0];
   if (!cafe) notFound();
 
-  const ordersResult = await db.query<Order>(
-    `SELECT orders.id, orders.customer_name, orders.customer_phone,
-       orders.status, orders.total,
-       orders.order_source, orders.order_type,
-       orders.created_at, dining_table.table_number
-   FROM cafe_order AS orders
-   JOIN cafe_member AS member ON member.cafe_id = orders.cafe_id
-   LEFT JOIN cafe_table AS dining_table
-     ON dining_table.id = orders.table_id
-    AND dining_table.cafe_id = orders.cafe_id
-   WHERE orders.cafe_id::text = $1
-     AND member.user_id = $2
-     AND member.role IN ('owner', 'staff')
-   ORDER BY orders.created_at DESC, orders.id DESC
-   LIMIT 50`,
-    [cafeId, session.user.id],
-  );
-
-  const orderIds = ordersResult.rows.map((order) => order.id);
+  const ordersResult = await db.query<Order>(buildOrdersQuery(cafeId, session.user.id, filters));
+  const hasNextPage = ordersResult.rows.length > ORDER_PAGE_SIZE;
+  const orders = ordersResult.rows.slice(0, ORDER_PAGE_SIZE);
+  const orderIds = orders.map((order) => order.id);
 
   const itemsResult = await db.query<OrderItem>(
     `SELECT item.id, item.order_id, item.item_name,
@@ -95,9 +83,11 @@ async function OrdersContent({ params }: Props) {
 
     return (
     <OrdersBoard
-      key={cafeId}
+      key={`${cafeId}:${filters.status}:${filters.query}:${filters.page}`}
       cafeId={cafeId}
-      orders={ordersResult.rows.map((order) => ({
+      filters={filters}
+      hasNextPage={hasNextPage}
+      orders={orders.map((order) => ({
         ...order,
         created_at: order.created_at.toISOString(),
       }))}

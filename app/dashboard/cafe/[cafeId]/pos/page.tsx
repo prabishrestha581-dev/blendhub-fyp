@@ -85,8 +85,9 @@ async function PosContent({ params }: Props) {
       </div>
 
       <PosTerminal
-        key={cafeId}
+        key={`${cafeId}:${session.user.id}`}
         cafeId={cafeId}
+        userId={session.user.id}
         items={menuResult.rows}
         tables={tableResult.rows}
       />

@@ -7,9 +7,11 @@ import { validateCustomerDetails } from "@/lib/customer-validation";
 import { generateRequestId } from "@/lib/generate-request-id";
 import { UserRound, Phone, ShoppingBag, Armchair, ArrowRight, Loader2, ShieldCheck, AlertCircle,} from "lucide-react";
 
-type OrderInput = Parameters<typeof placeOrder>[0];
+import type { PendingOrderState } from "@/lib/use-pending-order";
+import type { OnlineRequest } from "@/lib/order-recovery";
 
 type Props = {
+  savedOrder: PendingOrderState<OnlineRequest>;
   cafeId: string;
   table?: { id: string; table_number: number } | null;
   items: { id: string; quantity: number }[];
@@ -18,6 +20,7 @@ type Props = {
 };
 
 export default function CheckoutForm({
+  savedOrder,
   cafeId,
   table = null,
   items,
@@ -26,12 +29,12 @@ export default function CheckoutForm({
 }: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [pendingOrder, setPendingOrder] = useState<OrderInput | null>(null);
+  const pendingOrder = savedOrder.pending;
   const submitting = useRef(false);
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || !savedOrder.ready || savedOrder.error) return;
 
     const formData = new FormData(event.currentTarget);
 
@@ -50,16 +53,22 @@ export default function CheckoutForm({
     const order = pendingOrder ?? {
       cafeId,
       tableId: table?.id ?? null,
+      tableNumber: table?.table_number ?? null,
       requestId: generateRequestId(),
       customerName: customer.name,
       customerPhone: customer.phone,
       items: items.map((item) => ({ ...item })),
     };
 
+    try {
+      savedOrder.save(order);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save this order for safe retry. Enable browser storage before trying again.");
+      return;
+    }
     submitting.current = true;
     setIsLoading(true);
     setMessage("");
-    setPendingOrder(order);
     onLockChange(true);
 
     try {
@@ -68,15 +77,15 @@ export default function CheckoutForm({
       if (result.error !== undefined) {
         setMessage(result.error);
 
-        if (!result.retryable) {
-          setPendingOrder(null);
+        if (result.retryable === false) {
+          savedOrder.clear(order.requestId);
           onLockChange(false);
         }
 
         return;
       }
 
-      setPendingOrder(null);
+      savedOrder.clear(order.requestId);
       onLockChange(false);
       onOrdered(result.orderId, result.total, result.trackingToken);
     } catch {
@@ -89,7 +98,7 @@ export default function CheckoutForm({
     }
   }
 
-    const inputClass =
+  const inputClass =
     "w-full rounded-lg border border-[#ded4c7] bg-[#faf6ee]/40 py-3 pl-11 pr-3 text-base text-[#2b1709] outline-none transition placeholder:text-stone-400 focus:border-[#a85520] focus:ring-2 focus:ring-[#a85520]/15 disabled:cursor-not-allowed disabled:opacity-60";
 
   return (
@@ -133,7 +142,8 @@ export default function CheckoutForm({
             id="customer-name"
             name="customerName"
             autoComplete="name"
-            required
+            required={!pendingOrder}
+            defaultValue={pendingOrder?.customerName}
             maxLength={100}
             disabled={pendingOrder !== null}
             placeholder="Enter your full name"
@@ -162,7 +172,8 @@ export default function CheckoutForm({
             name="customerPhone"
             type="tel"
             autoComplete="tel"
-            required
+            required={!pendingOrder}
+            defaultValue={pendingOrder?.customerPhone}
             minLength={7}
             maxLength={20}
             disabled={pendingOrder !== null}
@@ -224,7 +235,7 @@ export default function CheckoutForm({
       {/* Submit order */}
       <button
         type="submit"
-        disabled={isLoading || items.length === 0}
+        disabled={isLoading || !savedOrder.ready || Boolean(savedOrder.error) || (!pendingOrder && items.length === 0)}
         className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#a85520] px-4 py-4 text-base font-medium text-white transition hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isLoading && (

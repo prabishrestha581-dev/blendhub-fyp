@@ -38,6 +38,7 @@ export default function Login() {
     try {
       const { error } = await authClient.signIn.email({
         email: String(formData.get("email") ?? ""),
+        callbackURL: "/dashboard",
         password: String(formData.get("password") ?? ""),
       });
 
@@ -154,7 +155,7 @@ export default function Login() {
               </button>
 
               <Link
-                href="/auth/forgot-password"
+                href="/auth/login/forgot-password"
                 className="self-end text-sm text-[#a85520] hover:underline"
               >
                 Forgot password?

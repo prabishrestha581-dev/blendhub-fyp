@@ -67,14 +67,15 @@ export default function TeamMemberControls({
     return null;
   }
 
-  return (
-    <div className="mt-3">
-      <div className="flex flex-wrap gap-2">
+    return (
+    <div>
+      <div className="flex flex-wrap items-center gap-3">
+        {/* Change role */}
         <button
           type="button"
           onClick={() => handleAction("change")}
           disabled={isLoading}
-          className="rounded-md border px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"
+          className="cursor-pointer whitespace-nowrap rounded-md border border-[#e7dfd4] px-3 py-2 text-xs font-medium text-[#2b1709] transition-colors hover:border-[#a85520] hover:bg-[#faf6ee] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isLoading
             ? "Updating..."
@@ -83,19 +84,30 @@ export default function TeamMemberControls({
               : "Change to staff"}
         </button>
 
+        {/* Remove member */}
         <button
           type="button"
           onClick={() => handleAction("remove")}
           disabled={isLoading}
-          className="rounded-md border border-red-300 px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+          className="cursor-pointer rounded-md px-2 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Remove member
+          Remove
         </button>
       </div>
 
-      <p role="status" className="mt-2 text-sm">
-        {message}
-      </p>
+      {message && (
+        <p
+          role="status"
+          className={`mt-2 text-xs ${
+            message === "Role updated." ||
+            message === "Member removed."
+              ? "text-green-700"
+              : "text-red-700"
+          }`}
+        >
+          {message}
+        </p>
+      )}
     </div>
   );
 }

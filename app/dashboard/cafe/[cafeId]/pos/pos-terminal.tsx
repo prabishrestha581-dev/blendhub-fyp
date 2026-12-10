@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { usePendingOrder } from "@/lib/use-pending-order";
+import { isPosRequest } from "@/lib/order-recovery";
 import { createPosOrder } from "./actions";
 import { generateRequestId } from "@/lib/generate-request-id";
 
@@ -34,23 +36,30 @@ type CafeTable = {
   table_number: number;
 };
 
-type PosRequest = Parameters<typeof createPosOrder>[0];
 
 export default function PosTerminal({
   cafeId,
+  userId,
   items,
   tables,
 }: {
   cafeId: string;
+  userId: string;
   items: MenuItem[];
   tables: CafeTable[];
 }) {
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [orderType, setOrderType] = useState<"dine_in" | "takeaway">(
+  const [draftQuantities, setQuantities] = useState<Record<string, number>>({});
+  const [draftOrderType, setOrderType] = useState<"dine_in" | "takeaway">(
     "takeaway",
   );
-  const [selectedTableId, setSelectedTableId] = useState("");
-  const [pendingOrder, setPendingOrder] = useState<PosRequest | null>(null);
+  const [draftTableId, setSelectedTableId] = useState("");
+  const savedOrder = usePendingOrder(`blendhub:pending:pos:${userId}:${cafeId}`, isPosRequest);
+  const pendingOrder = savedOrder.pending;
+  const quantities = pendingOrder
+    ? Object.fromEntries(pendingOrder.items.map((item) => [item.id, item.quantity]))
+    : draftQuantities;
+  const orderType = pendingOrder?.orderType ?? draftOrderType;
+  const selectedTableId = pendingOrder ? pendingOrder.tableId ?? "" : draftTableId;
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">("error");
@@ -59,8 +68,10 @@ export default function PosTerminal({
   const submitting = useRef(false);
 
   const cartItems = items.filter((item) => (quantities[item.id] ?? 0) > 0);
-  const locked = pendingOrder !== null;
-  const selectedTable = tables.find((table) => table.id === selectedTableId);
+  const locked = pendingOrder !== null || !savedOrder.ready || Boolean(savedOrder.error);
+  const selectedTable = pendingOrder?.tableId
+    ? { id: pendingOrder.tableId, table_number: pendingOrder.tableNumber! }
+    : tables.find((table) => table.id === selectedTableId);
 
   const categories = [...new Set(items.map((item) => item.category))];
 
@@ -108,7 +119,7 @@ export default function PosTerminal({
   }
 
   async function handleCreateOrder() {
-    if (submitting.current || cartItems.length === 0) return;
+    if (submitting.current || !savedOrder.ready || savedOrder.error || (!pendingOrder && cartItems.length === 0)) return;
     if (!pendingOrder && orderType === "dine_in" && !selectedTable) {
       setMessageType("error");
       setMessage("Please select a table for this dine-in order.");
@@ -120,16 +131,23 @@ export default function PosTerminal({
       requestId: generateRequestId(),
       orderType,
       tableId: orderType === "dine_in" ? selectedTableId : null,
+      tableNumber: orderType === "dine_in" ? selectedTable!.table_number : null,
       items: cartItems.map((item) => ({
         id: item.id,
         quantity: quantities[item.id],
       })),
     };
 
+    try {
+      savedOrder.save(request);
+    } catch (error) {
+      setMessageType("error");
+      setMessage(error instanceof Error ? error.message : "Could not save this order for safe retry. Enable browser storage before trying again.");
+      return;
+    }
     submitting.current = true;
     setIsLoading(true);
     setMessage("");
-    setPendingOrder(request);
 
     try {
       const result = await createPosOrder(request);
@@ -138,8 +156,8 @@ export default function PosTerminal({
         setMessageType("error");
         setMessage(result.error);
 
-        if (!result.retryable) {
-          setPendingOrder(null);
+        if (result.retryable === false) {
+          savedOrder.clear(request.requestId);
         }
 
         return;
@@ -152,7 +170,7 @@ export default function PosTerminal({
       );
       setQuantities({});
       setSelectedTableId("");
-      setPendingOrder(null);
+      savedOrder.clear(request.requestId);
     } catch {
       setMessageType("error");
 
@@ -361,6 +379,8 @@ export default function PosTerminal({
       </section>
 
       <aside className="min-w-0 rounded-2xl border border-[#e7dfd4] bg-white p-5 shadow-sm xl:sticky xl:top-4">
+        {savedOrder.error && <p role="alert" className="mb-4 text-red-700">{savedOrder.error}</p>}
+        {pendingOrder && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">An order is waiting for confirmation. Retry the saved order below before creating another.</p>}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShoppingBag size={22} className="text-[#a85520]" />
@@ -566,7 +586,7 @@ export default function PosTerminal({
           onClick={handleCreateOrder}
           disabled={
             isLoading ||
-            cartItems.length === 0 ||
+            !savedOrder.ready || Boolean(savedOrder.error) || (!pendingOrder && cartItems.length === 0) ||
             (!pendingOrder && orderType === "dine_in" && !selectedTable)
           }
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#a85520] px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"

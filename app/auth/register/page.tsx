@@ -33,7 +33,7 @@ export default function Register() {
         return;
       }
 
-      setMessage("Account created successfully.");
+      setMessage("Check your email to verify your account before signing in.");
     } catch {
       setMessage("Unable to connect. Please try again.");
     } finally {

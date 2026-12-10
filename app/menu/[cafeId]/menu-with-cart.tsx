@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { usePendingOrder } from "@/lib/use-pending-order";
+import { isOnlineRequest } from "@/lib/order-recovery";
 import CheckoutForm from "./checkout-form";
 import Link from "next/link";
 import CartModal from "./cart-modal";
@@ -24,14 +26,24 @@ type MenuItem = {
 export default function MenuWithCart({
   cafeId,
   items,
-  table = null,
+  table: currentTable = null,
 }: {
   cafeId: string;
   items: MenuItem[];
   table?: { id: string; table_number: number } | null;
 }) {
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [checkoutLocked, setCheckoutLocked] = useState(false);
+  const [draftQuantities, setQuantities] = useState<Record<string, number>>({});
+  const savedOrder = usePendingOrder(`blendhub:pending:online:${cafeId}`, isOnlineRequest);
+  const [isSubmitting, setCheckoutLocked] = useState(false);
+  const checkoutLocked = isSubmitting || !savedOrder.ready || Boolean(savedOrder.error) || savedOrder.pending !== null;
+  const quantities = savedOrder.pending
+    ? Object.fromEntries(savedOrder.pending.items.map((item) => [item.id, item.quantity]))
+    : draftQuantities;
+  const table = savedOrder.pending
+    ? savedOrder.pending.tableId
+      ? { id: savedOrder.pending.tableId, table_number: savedOrder.pending.tableNumber! }
+      : null
+    : currentTable;
   const [orderMessage, setOrderMessage] = useState("");
   const [trackingUrl, setTrackingUrl] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -71,6 +83,13 @@ export default function MenuWithCart({
 
   return (
     <div className="mt-8 w-full">
+      {savedOrder.error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-4 text-red-700">{savedOrder.error}</p>}
+      {savedOrder.pending && (
+        <p role="status" className="mb-4 rounded-lg bg-amber-50 p-4">
+          An order is waiting for confirmation. {" "}
+          <button type="button" onClick={() => setCartOpen(true)} className="font-medium underline">Resume order confirmation</button>
+        </p>
+      )}
       <section>
         <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-[#e7dfd4] bg-[#faf6ee]/95 py-4 backdrop-blur-md">
           <h2 className="text-2xl font-semibold text-[#2b1709]">Our menu</h2>
@@ -218,7 +237,7 @@ export default function MenuWithCart({
           </Link>
         )}
 
-        {cartItems.length === 0 ? (
+        {cartItems.length === 0 && !savedOrder.pending ? (
           <div className="flex flex-col items-center py-8 text-center">
             <div className="mb-4 rounded-full bg-[#ede0cf] p-5">
               <ShoppingBag size={32} className="text-[#a85520]" />
@@ -351,6 +370,7 @@ export default function MenuWithCart({
             </div>
 
             <CheckoutForm
+              savedOrder={savedOrder}
               cafeId={cafeId}
               table={table}
               items={cartItems.map((item) => ({

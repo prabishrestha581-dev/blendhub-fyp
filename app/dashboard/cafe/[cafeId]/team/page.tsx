@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -61,45 +60,118 @@ async function TeamContent({ params }: Props) {
     [cafeId, session.user.id],
   );
 
-  return (
-    <main className="mx-auto max-w-4xl p-6">
-      <Link
-        href={`/dashboard/cafe/${cafeId}`}
-        className="text-sm text-blue-700 hover:underline"
-      >
-        Back to café
-      </Link>
+    return (
+    <div className="w-full text-[#2b1709]">
+      {/* Page heading */}
+      <div>
+        <h1 className="text-2xl font-semibold sm:text-3xl">
+          Team Members
+        </h1>
 
-      <h1 className="mt-4 text-2xl font-semibold">
-        Team — {cafe.name}
-      </h1>
+        <p className="mt-1 text-sm text-stone-500">
+          Manage team members and permissions for {cafe.name}.
+        </p>
+      </div>
 
+      {/* Add team member */}
       <TeamMemberForm cafeId={cafeId} />
 
-      <section className="mt-8">
-        <h2 className="text-xl font-semibold">Current members</h2>
+      {/* Team members table */}
+      <section className="mt-6 min-w-0 rounded-xl border border-[#e7dfd4] bg-white">
+        <div className="flex items-center justify-between gap-3 p-5">
+          <h2 className="text-lg font-semibold">
+            Your team
+          </h2>
 
-        <ul className="mt-4 space-y-3">
-          {membersResult.rows.map((member) => (
-            <li key={member.user_id} className="rounded-xl border p-4">
-              <h3 className="font-semibold">{member.name}</h3>
-              <p className="wrap-break-word text-sm text-gray-600">
-                {member.email}
-              </p>
-              <p className="mt-2 text-sm font-medium capitalize">
-                {member.role}
-              </p>
-              <TeamMemberControls
-                key={`${member.user_id}-${member.role}`}
-                cafeId={cafeId}
-                memberUserId={member.user_id}
-                memberName={member.name}
-                currentRole={member.role}
-              />
-            </li>
-          ))}
-        </ul>
+          <span className="text-sm text-stone-500">
+            {membersResult.rows.length} members
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[650px] text-left text-sm">
+            <thead className="border-y border-[#e7dfd4] bg-[#faf6ee] text-xs text-stone-500">
+              <tr>
+                <th className="px-5 py-3 font-medium">
+                  Member
+                </th>
+
+                <th className="px-5 py-3 font-medium">
+                  Role
+                </th>
+
+                <th className="px-5 py-3 font-medium">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-[#e7dfd4]">
+              {membersResult.rows.map((member) => (
+                <tr
+                  key={member.user_id}
+                  className="transition-colors hover:bg-[#faf6ee]/50"
+                >
+                  {/* Member information */}
+                  <td className="px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ede0cf] text-sm font-medium text-[#8d4a11]">
+                        {member.name
+                          .trim()
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((word) => word.charAt(0))
+                          .join("")
+                          .toUpperCase() || "?"}
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          {member.name}
+
+                          {member.user_id === session.user.id && (
+                            <span className="ml-2 text-xs font-normal text-stone-400">
+                              (You)
+                            </span>
+                          )}
+                        </p>
+
+                        <p className="mt-1 wrap-break-word text-xs text-stone-500">
+                          {member.email}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+
+                  {/* Member role */}
+                  <td className="px-5 py-4">
+                    <span className="inline-flex rounded-md bg-[#faf6ee] px-2.5 py-1 text-xs font-medium capitalize">
+                      {member.role}
+                    </span>
+                  </td>
+
+                  {/* Member controls */}
+                  <td className="px-5 py-4">
+                    {member.role === "owner" ? (
+                      <span className="text-sm text-stone-400">
+                        —
+                      </span>
+                    ) : (
+                      <TeamMemberControls
+                        key={`${member.user_id}-${member.role}`}
+                        cafeId={cafeId}
+                        memberUserId={member.user_id}
+                        memberName={member.name}
+                        currentRole={member.role}
+                      />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
-    </main>
+    </div>
   );
 }
