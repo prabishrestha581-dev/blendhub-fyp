@@ -199,7 +199,7 @@ export default function Login() {
 
               <div className="text-center">
                 <p>
-                  Don't have an acccount?{" "}
+                  Don&apos;t have an acccount?{" "}
                   <Link
                     href="/auth/register"
                     className="text-blue-400 hover:text-blue-500 hover:underline"

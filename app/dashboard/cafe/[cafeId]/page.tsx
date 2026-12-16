@@ -166,7 +166,7 @@ async function CafeContent({ params, searchParams }: Props) {
           <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">Overview</h1>
 
           <p className="mt-1 text-sm text-stone-500">
-            Here's what's happening at {cafe.name}.
+            Here&apos;s what&apos;s happening at {cafe.name}.
           </p>
         </div>
 

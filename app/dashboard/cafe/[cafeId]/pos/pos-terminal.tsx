@@ -3,8 +3,13 @@
 import { useRef, useState } from "react";
 import { usePendingOrder } from "@/lib/use-pending-order";
 import { isPosRequest } from "@/lib/order-recovery";
-import { createPosOrder } from "./actions";
+import {
+  createPosOrder,
+  getPendingPosPayments,
+  recoverPosPayment,
+} from "./actions";
 import { generateRequestId } from "@/lib/generate-request-id";
+import QRCode from "qrcode";
 
 import {
   Plus,
@@ -20,7 +25,24 @@ import {
   Loader2,
   CircleCheck,
   CircleAlert,
+  Wallet,
+  Smartphone,
+  Clock,
+  QrCode,
+  RefreshCw,
+  ExternalLink,
+  History,
+  PauseCircle,
 } from "lucide-react";
+
+type PosPaymentOption = "cash" | "khalti" | "pay_later";
+
+type PendingPosPayment = {
+  order_id: string;
+  request_id: string;
+  total: string;
+  created_at: string | Date;
+};
 
 type MenuItem = {
   id: string;
@@ -36,31 +58,70 @@ type CafeTable = {
   table_number: number;
 };
 
-
 export default function PosTerminal({
   cafeId,
   userId,
   items,
   tables,
+  khaltiEnabled,
 }: {
   cafeId: string;
   userId: string;
   items: MenuItem[];
   tables: CafeTable[];
+  khaltiEnabled: boolean;
 }) {
   const [draftQuantities, setQuantities] = useState<Record<string, number>>({});
   const [draftOrderType, setOrderType] = useState<"dine_in" | "takeaway">(
     "takeaway",
   );
   const [draftTableId, setSelectedTableId] = useState("");
-  const savedOrder = usePendingOrder(`blendhub:pending:pos:${userId}:${cafeId}`, isPosRequest);
+  const [paymentOption, setPaymentOption] =
+    useState<PosPaymentOption>("pay_later");
+  const savedOrder = usePendingOrder(
+    `blendhub:pending:pos:${userId}:${cafeId}`,
+    isPosRequest,
+  );
   const pendingOrder = savedOrder.pending;
+  const selectedPaymentOption = pendingOrder
+    ? pendingOrder.paymentMethod === "khalti"
+      ? "khalti"
+      : pendingOrder.cashReceived === true
+        ? "cash"
+        : "pay_later"
+    : paymentOption;
   const quantities = pendingOrder
-    ? Object.fromEntries(pendingOrder.items.map((item) => [item.id, item.quantity]))
+    ? Object.fromEntries(
+        pendingOrder.items.map((item) => [item.id, item.quantity]),
+      )
     : draftQuantities;
   const orderType = pendingOrder?.orderType ?? draftOrderType;
-  const selectedTableId = pendingOrder ? pendingOrder.tableId ?? "" : draftTableId;
+  const selectedTableId = pendingOrder
+    ? (pendingOrder.tableId ?? "")
+    : draftTableId;
   const [isLoading, setIsLoading] = useState(false);
+  const [khaltiCheckout, setKhaltiCheckout] = useState<{
+    orderId: string;
+    total: string;
+    paymentUrl: string;
+    qrCode: string;
+  } | null>(null);
+  const [pendingPayments, setPendingPayments] = useState<PendingPosPayment[]>(
+    [],
+  );
+  const [showPendingPayments, setShowPendingPayments] = useState(false);
+  const [loadingPayments, setLoadingPayments] = useState(false);
+  const [pendingPaymentsError, setPendingPaymentsError] = useState("");
+  const [recoveringOrderId, setRecoveringOrderId] = useState<string | null>(
+    null,
+  );
+  const [heldCheckout, setHeldCheckout] = useState<{
+    orderId: string;
+    total: string;
+    paymentUrl: string;
+    qrCode: string;
+  } | null>(null);
+  const recoveringPayment = useRef(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">("error");
   const [searchQuery, setSearchQuery] = useState("");
@@ -68,7 +129,8 @@ export default function PosTerminal({
   const submitting = useRef(false);
 
   const cartItems = items.filter((item) => (quantities[item.id] ?? 0) > 0);
-  const locked = pendingOrder !== null || !savedOrder.ready || Boolean(savedOrder.error);
+  const locked =
+    pendingOrder !== null || !savedOrder.ready || Boolean(savedOrder.error);
   const selectedTable = pendingOrder?.tableId
     ? { id: pendingOrder.tableId, table_number: pendingOrder.tableNumber! }
     : tables.find((table) => table.id === selectedTableId);
@@ -118,18 +180,190 @@ export default function PosTerminal({
     }));
   }
 
+  async function loadPendingPayments() {
+    if (loadingPayments) return;
+
+    setShowPendingPayments(true);
+    setLoadingPayments(true);
+    setPendingPaymentsError("");
+
+    try {
+      const result = await getPendingPosPayments(cafeId);
+
+      if ("error" in result && result.error) {
+        setPendingPaymentsError(result.error);
+        return;
+      }
+
+      setPendingPayments(result.payments ?? []);
+    } catch {
+      setPendingPaymentsError(
+        "Could not load pending payments. Please try again.",
+      );
+    } finally {
+      setLoadingPayments(false);
+    }
+  }
+
+  async function handleRecoverPayment(orderId: string) {
+    if (recoveringPayment.current || submitting.current) return;
+
+    recoveringPayment.current = true;
+    setRecoveringOrderId(orderId);
+    setPendingPaymentsError("");
+
+    try {
+      const result = await recoverPosPayment(cafeId, orderId);
+
+      if (result.error !== undefined) {
+        setPendingPaymentsError(result.error);
+        return;
+      }
+
+      if (result.paymentStatus === "pending" && result.paymentUrl) {
+        const qrCode = await QRCode.toDataURL(result.paymentUrl, {
+          width: 240,
+          margin: 4,
+          errorCorrectionLevel: "M",
+          color: {
+            dark: "#2b1709",
+            light: "#ffffff",
+          },
+        });
+
+        setHeldCheckout({
+          orderId: result.orderId,
+          total: result.total,
+          paymentUrl: result.paymentUrl,
+          qrCode,
+        });
+
+        return;
+      }
+
+      if (
+        result.paymentStatus === "paid" ||
+        result.paymentStatus === "expired" ||
+        result.paymentStatus === "cancelled" ||
+        result.paymentStatus === "failed"
+      ) {
+        setHeldCheckout(null);
+
+        setMessageType(result.paymentStatus === "paid" ? "success" : "error");
+        setMessage(
+          result.paymentStatus === "paid"
+            ? "Khalti payment verified successfully."
+            : `Payment ${result.paymentStatus}.`,
+        );
+
+        await loadPendingPayments();
+        return;
+      }
+
+      setPendingPaymentsError(
+        "Payment is awaiting confirmation. Please try again.",
+      );
+    } catch {
+      setPendingPaymentsError("Could not recover payment. Please try again.");
+    } finally {
+      recoveringPayment.current = false;
+      setRecoveringOrderId(null);
+    }
+  }
+
+  async function handleHoldPayment() {
+    if (
+      !pendingOrder ||
+      pendingOrder.paymentMethod !== "khalti" ||
+      submitting.current ||
+      recoveringPayment.current
+    ) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Hold this payment and start a new order?",
+    );
+
+    if (!confirmed) return;
+
+    submitting.current = true;
+    setIsLoading(true);
+
+    try {
+      const result = await getPendingPosPayments(cafeId);
+
+      if (!result.payments) {
+        throw new Error("Could not confirm the saved payment.");
+      }
+
+      const existingPayment = result.payments.find(
+        (payment) => payment.request_id === pendingOrder.requestId,
+      );
+
+      if (!existingPayment) {
+        throw new Error(
+          "Pending payment not found. Retry the original order first.",
+        );
+      }
+
+      savedOrder.clear(pendingOrder.requestId);
+
+      setKhaltiCheckout(null);
+      setQuantities({});
+      setSelectedTableId("");
+      setPaymentOption("pay_later");
+
+      setMessageType("success");
+      setMessage(
+        "Payment held successfully. Recover it from Pending payments.",
+      );
+
+      await loadPendingPayments();
+    } catch (error) {
+      setMessageType("error");
+      setMessage(
+        error instanceof Error ? error.message : "Could not hold payment.",
+      );
+    } finally {
+      submitting.current = false;
+      setIsLoading(false);
+    }
+  }
+
   async function handleCreateOrder() {
-    if (submitting.current || !savedOrder.ready || savedOrder.error || (!pendingOrder && cartItems.length === 0)) return;
+    if (
+      submitting.current ||
+      !savedOrder.ready ||
+      savedOrder.error ||
+      (!pendingOrder && cartItems.length === 0)
+    )
+      return;
     if (!pendingOrder && orderType === "dine_in" && !selectedTable) {
       setMessageType("error");
       setMessage("Please select a table for this dine-in order.");
       return;
     }
 
+    if (!pendingOrder && selectedPaymentOption === "cash") {
+      const confirmed = window.confirm(
+        `Confirm that you have received NPR ${(totalPaisa / 100).toFixed(2)} in cash?`,
+      );
+
+      if (!confirmed) return;
+    }
+
     const request = pendingOrder ?? {
       cafeId,
       requestId: generateRequestId(),
       orderType,
+      paymentMethod:
+        selectedPaymentOption === "khalti"
+          ? ("khalti" as const)
+          : ("cash" as const),
+      cashReceived: selectedPaymentOption === "cash",
+      confirmedAmountPaisa:
+        selectedPaymentOption === "cash" ? totalPaisa : undefined,
       tableId: orderType === "dine_in" ? selectedTableId : null,
       tableNumber: orderType === "dine_in" ? selectedTable!.table_number : null,
       items: cartItems.map((item) => ({
@@ -142,7 +376,11 @@ export default function PosTerminal({
       savedOrder.save(request);
     } catch (error) {
       setMessageType("error");
-      setMessage(error instanceof Error ? error.message : "Could not save this order for safe retry. Enable browser storage before trying again.");
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not save this order for safe retry. Enable browser storage before trying again.",
+      );
       return;
     }
     submitting.current = true;
@@ -163,13 +401,78 @@ export default function PosTerminal({
         return;
       }
 
+      if (result.paymentMethod === "khalti") {
+        if (result.paymentStatus === "pending") {
+          if (result.paymentUrl) {
+            const qrCode = await QRCode.toDataURL(result.paymentUrl, {
+              width: 240,
+              margin: 2,
+              errorCorrectionLevel: "M",
+              color: {
+                dark: "#2b1709",
+                light: "#ffffff",
+              },
+            });
+
+            setKhaltiCheckout({
+              orderId: result.orderId,
+              total: result.total,
+              paymentUrl: result.paymentUrl,
+              qrCode,
+            });
+
+            setMessage("");
+          } else {
+            setMessageType("error");
+            setMessage(
+              "Payment is awaiting confirmation. Retry the same order.",
+            );
+          }
+
+          return;
+        }
+
+        if (result.paymentStatus !== "paid") {
+          setKhaltiCheckout(null);
+          setMessageType("error");
+          setMessage(
+            `Khalti payment status: ${result.paymentStatus ?? "unknown"}.`,
+          );
+
+          if (
+            result.paymentStatus === "expired" ||
+            result.paymentStatus === "cancelled" ||
+            result.paymentStatus === "failed"
+          ) {
+            savedOrder.clear(request.requestId);
+            setPaymentOption("pay_later");
+          }
+
+          return;
+        }
+
+        setKhaltiCheckout(null);
+      }
+
       setMessageType("success");
 
+      const paymentMessage =
+        result.paymentStatus === "paid"
+          ? result.paymentMethod === "khalti"
+            ? "Khalti payment verified."
+            : "Cash payment received."
+          : result.paymentStatus === "pending"
+            ? "Cash payment is outstanding."
+            : Number(result.total) === 0
+              ? "No payment required."
+              : "Payment has not been recorded.";
+
       setMessage(
-        `Order created! Reference: ${result.orderId}. Total: NPR ${result.total}. Sent to the kitchen. Payment has not been recorded.`,
+        `Order confirmed! Reference: ${result.orderId}. Total: NPR ${result.total}. ${paymentMessage}`,
       );
       setQuantities({});
       setSelectedTableId("");
+      setPaymentOption("pay_later");
       savedOrder.clear(request.requestId);
     } catch {
       setMessageType("error");
@@ -379,8 +682,117 @@ export default function PosTerminal({
       </section>
 
       <aside className="min-w-0 rounded-2xl border border-[#e7dfd4] bg-white p-5 shadow-sm xl:sticky xl:top-4">
-        {savedOrder.error && <p role="alert" className="mb-4 text-red-700">{savedOrder.error}</p>}
-        {pendingOrder && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">An order is waiting for confirmation. Retry the saved order below before creating another.</p>}
+        <div className="mb-5">
+          <button
+            type="button"
+            onClick={() => {
+              if (showPendingPayments) {
+                setShowPendingPayments(false);
+              } else {
+                void loadPendingPayments();
+              }
+            }}
+            disabled={loadingPayments || isLoading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e7dfd4] bg-[#faf6ee] px-3 py-3 text-sm font-medium text-[#a85520] transition hover:bg-[#ede0cf] disabled:opacity-50"
+          >
+            <History size={18} />
+            {showPendingPayments ? "Hide pending payments" : "Pending payments"}
+          </button>
+
+          {showPendingPayments && (
+            <div className="mt-3 space-y-3 rounded-xl border border-[#e7dfd4] p-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Awaiting payment</h3>
+
+                <button
+                  type="button"
+                  onClick={loadPendingPayments}
+                  disabled={loadingPayments}
+                  aria-label="Refresh pending payments"
+                  className="text-[#a85520] disabled:opacity-50"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={loadingPayments ? "animate-spin" : ""}
+                  />
+                </button>
+              </div>
+
+              {pendingPaymentsError ? (
+                <p className="text-xs text-red-600">{pendingPaymentsError}</p>
+              ) : loadingPayments ? (
+                <p className="text-xs text-stone-500">Loading payments...</p>
+              ) : pendingPayments.length === 0 ? (
+                <p className="py-3 text-center text-xs text-stone-500">
+                  No pending payments.
+                </p>
+              ) : (
+                <div className="max-h-80 space-y-2 overflow-y-auto">
+                  {pendingPayments.map((payment) => (
+                    <div
+                      key={payment.order_id}
+                      className="rounded-lg border border-[#e7dfd4] bg-[#faf6ee] p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold">
+                          #{payment.order_id.slice(0, 8).toUpperCase()}
+                        </p>
+
+                        <p className="text-sm font-bold text-[#a85520]">
+                          NPR {Number(payment.total).toFixed(2)}
+                        </p>
+                      </div>
+
+                      <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-700">
+                        <Clock size={13} />
+                        Awaiting Khalti payment
+                      </div>
+
+                      <p className="mt-2 text-[10px] text-stone-500">
+                        {new Date(payment.created_at).toLocaleString()}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRecoverPayment(payment.order_id)}
+                        disabled={
+                          recoveringOrderId !== null ||
+                          isLoading ||
+                          locked ||
+                          heldCheckout !== null
+                        }
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#a85520] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#8d4a11] disabled:opacity-50"
+                      >
+                        {recoveringOrderId === payment.order_id ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          <QrCode size={15} />
+                        )}
+
+                        {recoveringOrderId === payment.order_id
+                          ? "Recovering..."
+                          : "Recover payment"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {savedOrder.error && (
+          <p role="alert" className="mb-4 text-red-700">
+            {savedOrder.error}
+          </p>
+        )}
+        {pendingOrder && (
+          <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">
+            {pendingOrder.paymentMethod === "khalti"
+              ? "A Khalti payment is awaiting confirmation. Check the payment status before creating another order."
+              : "An order is waiting for confirmation. Retry the saved order below before creating another."}
+          </p>
+        )}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShoppingBag size={22} className="text-[#a85520]" />
@@ -581,28 +993,240 @@ export default function PosTerminal({
           </div>
         </div>
 
+        {/* Payment method selection */}
+        <div className="mt-5 border-t border-[#e7dfd4] pt-4">
+          <p className="mb-3 text-sm font-medium">Payment method</p>
+
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              {
+                value: "cash" as const,
+                label: "Cash",
+                icon: Wallet,
+              },
+              {
+                value: "khalti" as const,
+                label: "Khalti",
+                icon: Smartphone,
+              },
+              {
+                value: "pay_later" as const,
+                label: "Pay later",
+                icon: Clock,
+              },
+            ].map((option) => {
+              const PaymentIcon = option.icon;
+              const selected = selectedPaymentOption === option.value;
+
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  disabled={
+                    locked ||
+                    isLoading ||
+                    (option.value === "khalti" && !khaltiEnabled)
+                  }
+                  onClick={() => setPaymentOption(option.value)}
+                  aria-pressed={selected}
+                  className={`flex flex-col items-center justify-center gap-2 rounded-xl border px-2 py-4 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    selected
+                      ? "border-[#a85520] bg-[#a85520] text-white"
+                      : "border-[#e7dfd4] bg-[#faf6ee] text-[#2b1709] hover:bg-[#ede0cf]"
+                  }`}
+                >
+                  <PaymentIcon size={22} />
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="mt-3 text-xs text-stone-500">
+            {selectedPaymentOption === "cash"
+              ? "Confirm that cash has been received before creating the order."
+              : selectedPaymentOption === "khalti"
+                ? "Generate a payment QR for the customer to scan."
+                : "Payment can be collected later from the Orders dashboard."}
+          </p>
+        </div>
+
+        {heldCheckout && (
+          <div className="mb-5 rounded-xl border border-purple-200 bg-purple-50 p-4 text-center">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[#5c2d91]">
+                Recovered payment
+              </h3>
+
+              <button
+                type="button"
+                onClick={() => setHeldCheckout(null)}
+                disabled={recoveringOrderId !== null}
+                aria-label="Close recovered payment"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="mt-2 text-xs text-stone-500">
+              #{heldCheckout.orderId.slice(0, 8).toUpperCase()}
+            </p>
+
+            <div className="mx-auto mt-4 w-fit rounded-xl bg-white p-3">
+              <img
+                src={heldCheckout.qrCode}
+                alt="Recovered Khalti payment QR"
+                width={200}
+                height={200}
+              />
+            </div>
+
+            <p className="mt-3 text-xl font-bold text-[#5c2d91]">
+              NPR {Number(heldCheckout.total).toFixed(2)}
+            </p>
+
+            <a
+              href={heldCheckout.paymentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 flex items-center justify-center gap-2 text-xs text-[#5c2d91] hover:underline"
+            >
+              <ExternalLink size={14} />
+              Open payment page
+            </a>
+
+            <button
+              type="button"
+              onClick={() => handleRecoverPayment(heldCheckout.orderId)}
+              disabled={recoveringOrderId !== null || isLoading}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#5c2d91] px-3 py-3 text-sm font-medium text-white disabled:opacity-50"
+            >
+              <RefreshCw
+                size={16}
+                className={recoveringOrderId ? "animate-spin" : ""}
+              />
+              Check payment status
+            </button>
+
+            <p className="mt-3 text-xs text-stone-500">
+              Closing this panel does not cancel the payment.
+            </p>
+          </div>
+        )}
+
+        {khaltiCheckout && (
+          <div className="mt-5 rounded-2xl border border-purple-200 bg-purple-50 p-4 text-center">
+            <div className="flex items-center justify-center gap-2 text-[#5c2d91]">
+              <QrCode size={22} />
+              <h3 className="font-semibold">Khalti payment</h3>
+            </div>
+
+            <p className="mt-2 text-xs text-stone-500">
+              Ask the customer to scan using their phone camera.
+            </p>
+
+            <div className="mx-auto mt-4 w-fit rounded-xl bg-white p-3">
+              <img
+                src={khaltiCheckout.qrCode}
+                alt="Scan to open Khalti checkout"
+                width={200}
+                height={200}
+                className="h-auto w-full"
+              />
+            </div>
+
+            <p className="mt-4 text-xs text-stone-500">Amount payable</p>
+
+            <p className="mt-1 text-2xl font-bold text-[#5c2d91]">
+              NPR {Number(khaltiCheckout.total).toFixed(2)}
+            </p>
+
+            <div className="mt-3 flex items-center justify-center gap-2 text-xs font-medium text-amber-700">
+              <Clock size={16} />
+              Waiting for payment
+            </div>
+
+            <a
+              href={khaltiCheckout.paymentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 flex items-center justify-center gap-2 text-xs font-medium text-[#5c2d91] hover:underline"
+            >
+              <ExternalLink size={14} />
+              Open payment page
+            </a>
+
+            <button
+              type="button"
+              onClick={handleHoldPayment}
+              disabled={isLoading || recoveringOrderId !== null}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-purple-200 bg-white px-3 py-3 text-sm font-medium text-[#5c2d91] transition hover:bg-purple-100 disabled:opacity-50"
+            >
+              <PauseCircle size={18} />
+              Hold payment
+            </button>
+
+            <p className="mt-2 text-xs text-stone-500">
+              Hold this payment to serve another customer. You can recover it
+              later from Pending payments.
+            </p>
+
+            <p className="mt-4 border-t border-purple-200 pt-3 text-xs leading-relaxed text-stone-500">
+              The order will be sent to the kitchen after successful payment
+              verification.
+            </p>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={handleCreateOrder}
           disabled={
             isLoading ||
-            !savedOrder.ready || Boolean(savedOrder.error) || (!pendingOrder && cartItems.length === 0) ||
+            !savedOrder.ready ||
+            Boolean(savedOrder.error) ||
+            (!pendingOrder && cartItems.length === 0) ||
             (!pendingOrder && orderType === "dine_in" && !selectedTable)
           }
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#a85520] px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isLoading ? (
             <Loader2 size={18} className="animate-spin" />
+          ) : khaltiCheckout ? (
+            <RefreshCw size={18} />
+          ) : selectedPaymentOption === "khalti" ? (
+            <QrCode size={18} />
           ) : (
             <Check size={18} />
           )}
 
           {isLoading
-            ? "Creating order..."
-            : pendingOrder
-              ? "Retry same order"
-              : "Create order"}
+            ? "Processing..."
+            : pendingOrder?.paymentMethod === "khalti"
+              ? khaltiCheckout
+                ? "Check payment status"
+                : "Recover Khalti payment"
+              : pendingOrder
+                ? "Retry same order"
+                : selectedPaymentOption === "khalti"
+                  ? "Generate payment QR"
+                  : selectedPaymentOption === "cash"
+                    ? "Confirm cash & place order"
+                    : "Place order — Pay later"}
         </button>
+
+        {pendingOrder?.paymentMethod === "khalti" &&
+          !khaltiCheckout && (
+            <button
+              type="button"
+              onClick={handleHoldPayment}
+              disabled={isLoading || recoveringOrderId !== null}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-3 py-3 text-sm font-medium text-[#5c2d91] transition hover:bg-purple-100 disabled:opacity-50"
+            >
+              <PauseCircle size={18} />
+              Hold unfinished payment
+            </button>
+          )}
 
         <button
           type="button"

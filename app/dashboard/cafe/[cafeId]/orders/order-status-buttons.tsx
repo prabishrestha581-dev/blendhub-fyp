@@ -8,6 +8,9 @@ type Props = {
   cafeId: string;
   orderId: string;
   status: string;
+  total: string | number;
+  paymentMethod?: string | null;
+  paymentStatus?: string | null;
 };
 
 const nextSteps: Record<string, { status: string; label: string }> = {
@@ -17,7 +20,14 @@ const nextSteps: Record<string, { status: string; label: string }> = {
   ready: { status: "completed", label: "Mark collected" },
 };
 
-export default function OrderStatusButtons({ cafeId, orderId, status }: Props) {
+export default function OrderStatusButtons({
+  cafeId,
+  orderId,
+  status,
+  total,
+  paymentMethod,
+  paymentStatus,
+}: Props) {
   const router = useRouter();
   const submitting = useRef(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -27,10 +37,35 @@ export default function OrderStatusButtons({ cafeId, orderId, status }: Props) {
     ? nextSteps[status]
     : undefined;
 
-  const canCancel = status === "pending" || status === "accepted";
+  const isPaid = paymentStatus === "paid";
+
+  const isFreeOrder = Number(total) === 0;
+
+  const isUnverifiedKhalti =
+    paymentMethod === "khalti" && !isPaid;
+
+  const isCancellableStatus =
+    status === "pending" || status === "accepted";
+
+  const canCancel =
+    isCancellableStatus &&
+    !isPaid &&
+    !isUnverifiedKhalti;
+
+  const requiresPayment =
+    nextStep?.status === "completed" &&
+    !isPaid &&
+    !isFreeOrder;
+
+  const canProceed =
+    !requiresPayment && !isUnverifiedKhalti;
 
   async function handleUpdate(nextStatus: string) {
     if (submitting.current) return;
+
+    if (nextStatus === "cancelled" && !canCancel) return;
+
+    if (nextStatus !== "cancelled" && !canProceed) return;
 
     if (
       nextStatus === "cancelled" &&
@@ -44,7 +79,11 @@ export default function OrderStatusButtons({ cafeId, orderId, status }: Props) {
     setMessage("");
 
     try {
-      const result = await updateOrderStatus(cafeId, orderId, nextStatus);
+      const result = await updateOrderStatus(
+        cafeId,
+        orderId,
+        nextStatus,
+      );
 
       if (result.error) {
         setMessage(result.error);
@@ -69,11 +108,20 @@ export default function OrderStatusButtons({ cafeId, orderId, status }: Props) {
         <button
           type="button"
           onClick={() => handleUpdate(nextStep.status)}
-          disabled={isLoading}
+          disabled={isLoading || !canProceed}
           className="flex min-h-11 w-full items-center justify-center rounded-md bg-[#a85520] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isLoading ? "Updating..." : nextStep.label}
         </button>
+      )}
+
+      {requiresPayment && (
+        <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+          {paymentStatus === "pending" &&
+          paymentMethod === "cash"
+            ? "Collect and confirm the cash payment before completing this order."
+            : "A verified payment is required before completing this order."}
+        </p>
       )}
 
       {canCancel && (
@@ -85,6 +133,20 @@ export default function OrderStatusButtons({ cafeId, orderId, status }: Props) {
         >
           Cancel order
         </button>
+      )}
+
+      {isPaid && isCancellableStatus && (
+        <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+          This order has already been paid.
+          Cancellation requires a refund.
+        </p>
+      )}
+
+      {isUnverifiedKhalti && (
+        <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+          Khalti payment must be verified before
+          processing this order.
+        </p>
       )}
 
       {message && (

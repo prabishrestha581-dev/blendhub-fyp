@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { db } from "@/lib/db";
 import RefreshOrderButton from "./refresh-order-button";
+import PaymentControls from "./payment-controls";
 import Image from "next/image";
 import {
   ReceiptText,
@@ -14,7 +15,11 @@ import {
   CheckCheck,
   ArrowLeft,
   XCircle,
+  Wallet,
+  Smartphone,
+  Clock,
 } from "lucide-react";
+import PaymentRecovery from "./payment-recovery";
 
 export const metadata: Metadata = {
   title: "Track your order | BlendHub",
@@ -31,6 +36,8 @@ const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const statusMessages: Record<string, string> = {
+  awaiting_payment:
+    "Your order will be sent to the café once your payment is verified.",
   pending: "Your order is waiting for the café to accept it.",
   accepted: "The café has accepted your order.",
   preparing: "Your order is being prepared.",
@@ -98,16 +105,34 @@ async function TrackingContent({ params, searchParams }: Props) {
     order_type: string;
     table_id: string | null;
     table_number: number | null;
+    request_id: string;
+    payment_method: string | null;
+    payment_status: string | null;
   }>(
-    `SELECT orders.id, orders.cafe_id, cafe.name AS cafe_name,
-       orders.status, orders.total, orders.order_type,
-       orders.table_id, tables.table_number
-  FROM cafe_order AS orders
-  JOIN cafe ON cafe.id = orders.cafe_id
-  LEFT JOIN cafe_table AS tables
-    ON tables.id = orders.table_id
-    AND tables.cafe_id = orders.cafe_id
-  WHERE orders.id = $1 AND orders.tracking_token = $2`,
+    `SELECT orders.id, orders.cafe_id,
+       cafe.name AS cafe_name,
+       orders.status, orders.total,
+       orders.order_type, orders.table_id,
+       orders.request_id,
+       tables.table_number,
+       order_payment.payment_method,
+       order_payment.payment_status
+FROM cafe_order AS orders
+JOIN cafe ON cafe.id = orders.cafe_id
+LEFT JOIN cafe_table AS tables
+  ON tables.id = orders.table_id
+  AND tables.cafe_id = orders.cafe_id
+LEFT JOIN LATERAL (
+  SELECT p.payment_method, p.payment_status
+  FROM payment AS p
+  WHERE p.order_id = orders.id
+  ORDER BY
+    CASE WHEN p.payment_status = 'paid' THEN 0 ELSE 1 END,
+    p.created_at DESC,
+    p.id DESC
+  LIMIT 1
+) AS order_payment ON true
+WHERE orders.id = $1 AND orders.tracking_token = $2`,
     [orderId, token],
   );
 
@@ -133,6 +158,34 @@ async function TrackingContent({ params, searchParams }: Props) {
   );
 
   const isCancelled = order.status === "cancelled";
+
+  const isKhalti = order.payment_method === "khalti";
+
+  const isPaid = order.payment_status === "paid";
+
+  const paymentLabels: Record<string, string> = {
+    paid: "Payment successful",
+    pending: "Awaiting payment",
+    failed: "Payment failed",
+    cancelled: "Payment cancelled",
+    expired: "Payment expired",
+    refunded: "Payment refunded",
+  };
+
+  const paymentLabel = isKhalti
+    ? (paymentLabels[order.payment_status ?? ""] ??
+      "Payment status unavailable")
+    : isPaid
+      ? "Payment received at café"
+      : "Pay at the café";
+
+  const shouldClearSavedOrder =
+    isKhalti &&
+    ((isPaid && order.status !== "awaiting_payment") ||
+      (isCancelled &&
+        ["failed", "cancelled", "expired"].includes(
+          order.payment_status ?? "",
+        )));
 
   const StatusIcon = isCancelled
     ? XCircle
@@ -164,6 +217,12 @@ async function TrackingContent({ params, searchParams }: Props) {
   return (
     <main className="min-h-screen bg-[#faf6ee] px-4 py-8 text-[#2b1709] sm:py-12">
       <div className="mx-auto max-w-xl">
+        {shouldClearSavedOrder && (
+          <PaymentRecovery
+            cafeId={order.cafe_id}
+            requestId={order.request_id}
+          />
+        )}
         {/* BlendHub branding */}
         <div className="mb-8 flex justify-center">
           <Image
@@ -207,7 +266,7 @@ async function TrackingContent({ params, searchParams }: Props) {
                   isCancelled ? "text-red-700" : "text-[#2b1709]"
                 }`}
               >
-                {order.status}
+                {order.status.replaceAll("_", " ")}
               </h2>
             </div>
 
@@ -272,6 +331,15 @@ async function TrackingContent({ params, searchParams }: Props) {
             </ol>
           )}
 
+          {isKhalti &&
+            order.payment_status === "pending" &&
+            order.status === "awaiting_payment" && (
+              <PaymentControls
+                orderId={order.id}
+                trackingToken={token}
+              />
+            )}
+
           {/* Refresh order status */}
           <div className="mt-6">
             <RefreshOrderButton />
@@ -314,7 +382,38 @@ async function TrackingContent({ params, searchParams }: Props) {
             </span>
           </div>
 
-          <p className="mt-2 text-xs text-stone-500">Payment at the café</p>
+          <div
+            className={`mt-4 flex items-center gap-3 rounded-xl border p-4 ${
+              isKhalti
+                ? "border-[#e5d8f0] bg-[#f5effa]"
+                : "border-[#e7dfd4] bg-[#faf6ee]"
+            }`}
+          >
+            {isKhalti ? (
+              <Smartphone size={24} className="shrink-0 text-[#5c2d91]" />
+            ) : (
+              <Wallet size={24} className="shrink-0 text-[#a85520]" />
+            )}
+
+            <div className="flex-1">
+              <p className="text-sm font-semibold">
+                {isKhalti ? "Khalti payment" : "Payment at café"}
+              </p>
+
+              <p className="mt-1 text-xs text-stone-500">{paymentLabel}</p>
+            </div>
+
+            {isPaid ? (
+              <Check size={20} className="text-green-600" />
+            ) : isKhalti &&
+              ["failed", "cancelled", "expired"].includes(
+                order.payment_status ?? "",
+              ) ? (
+              <XCircle size={20} className="text-red-600" />
+            ) : order.payment_status === "refunded" ? null : (
+              <Clock size={20} className="text-stone-500" />
+            )}
+          </div>
         </section>
 
         {/* Order reference and information */}

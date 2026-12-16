@@ -34,6 +34,7 @@ export default function MenuItemEditor({ cafeId, item }: Props) {
         <Modal
           title="Edit menu item"
           onClose={() => setIsEditing(false)}
+          closeOnEscape={false}
         >
           <MenuItemForm
             cafeId={cafeId}

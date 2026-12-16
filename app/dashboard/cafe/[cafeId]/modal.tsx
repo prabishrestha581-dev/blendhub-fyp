@@ -9,6 +9,7 @@ type ModalProps = {
   title: string;
   onClose: () => void;
   drawer?: boolean;
+  closeOnEscape?: boolean;
 };
 
 export default function Modal({
@@ -16,6 +17,7 @@ export default function Modal({
   title,
   onClose,
   drawer = false,
+  closeOnEscape = true,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -53,7 +55,10 @@ export default function Modal({
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+
+        if (closeOnEscape) {
+          onClose();
+        }
       }}
       onClick={(event) => {
         if (drawer && event.target === event.currentTarget) {

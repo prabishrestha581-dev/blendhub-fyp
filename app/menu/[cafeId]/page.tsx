@@ -33,6 +33,7 @@ async function PublicMenuContent({
 }: Props) {
   const { cafeId } = await params;
   const { table: tableId } = await searchParams;
+  const khaltiEnabled = process.env.KHALTI_ENABLED === "true";
 
   const cafeResult = await db.query<{ name: string }>(
     `SELECT name FROM cafe WHERE id::text = $1`,
@@ -162,6 +163,7 @@ async function PublicMenuContent({
           cafeId={cafeId}
           items={menuResult.rows}
           table={selectedTable}
+          khaltiEnabled={khaltiEnabled}
         />
       </div>
     </main>

@@ -27,21 +27,35 @@ export default function MenuWithCart({
   cafeId,
   items,
   table: currentTable = null,
+  khaltiEnabled,
 }: {
   cafeId: string;
   items: MenuItem[];
   table?: { id: string; table_number: number } | null;
+  khaltiEnabled: boolean;
 }) {
   const [draftQuantities, setQuantities] = useState<Record<string, number>>({});
-  const savedOrder = usePendingOrder(`blendhub:pending:online:${cafeId}`, isOnlineRequest);
+  const savedOrder = usePendingOrder(
+    `blendhub:pending:online:${cafeId}`,
+    isOnlineRequest,
+  );
   const [isSubmitting, setCheckoutLocked] = useState(false);
-  const checkoutLocked = isSubmitting || !savedOrder.ready || Boolean(savedOrder.error) || savedOrder.pending !== null;
+  const checkoutLocked =
+    isSubmitting ||
+    !savedOrder.ready ||
+    Boolean(savedOrder.error) ||
+    savedOrder.pending !== null;
   const quantities = savedOrder.pending
-    ? Object.fromEntries(savedOrder.pending.items.map((item) => [item.id, item.quantity]))
+    ? Object.fromEntries(
+        savedOrder.pending.items.map((item) => [item.id, item.quantity]),
+      )
     : draftQuantities;
   const table = savedOrder.pending
     ? savedOrder.pending.tableId
-      ? { id: savedOrder.pending.tableId, table_number: savedOrder.pending.tableNumber! }
+      ? {
+          id: savedOrder.pending.tableId,
+          table_number: savedOrder.pending.tableNumber!,
+        }
       : null
     : currentTable;
   const [orderMessage, setOrderMessage] = useState("");
@@ -83,11 +97,21 @@ export default function MenuWithCart({
 
   return (
     <div className="mt-8 w-full">
-      {savedOrder.error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-4 text-red-700">{savedOrder.error}</p>}
+      {savedOrder.error && (
+        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-4 text-red-700">
+          {savedOrder.error}
+        </p>
+      )}
       {savedOrder.pending && (
         <p role="status" className="mb-4 rounded-lg bg-amber-50 p-4">
-          An order is waiting for confirmation. {" "}
-          <button type="button" onClick={() => setCartOpen(true)} className="font-medium underline">Resume order confirmation</button>
+          An order is waiting for confirmation.{" "}
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="font-medium underline"
+          >
+            Resume order confirmation
+          </button>
         </p>
       )}
       <section>
@@ -360,7 +384,9 @@ export default function MenuWithCart({
                 <div>
                   <p className="font-semibold text-[#2b1709]">Order total</p>
 
-                  <p className="mt-1 text-xs text-stone-500">Pay at the café</p>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Select your payment method below
+                  </p>
                 </div>
 
                 <p className="text-xl font-bold text-[#a85520]">
@@ -371,6 +397,7 @@ export default function MenuWithCart({
 
             <CheckoutForm
               savedOrder={savedOrder}
+              khaltiEnabled={khaltiEnabled}
               cafeId={cafeId}
               table={table}
               items={cartItems.map((item) => ({

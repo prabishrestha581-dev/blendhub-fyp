@@ -3,9 +3,15 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { orderFilters, orderListHref, type OrderListFilters, type OrderFilter } from "./order-query";
+import {
+  orderFilters,
+  orderListHref,
+  type OrderListFilters,
+  type OrderFilter,
+} from "./order-query";
 import { Search, X, ChevronRight } from "lucide-react";
 import OrderDetailsModal from "./order-details-modal";
+import PaymentIndicator from "./payment-indicator";
 
 type Order = {
   id: string;
@@ -17,6 +23,8 @@ type Order = {
   order_type: string;
   table_number: number | null;
   created_at: string;
+  payment_method: string | null;
+  payment_status: string | null;
 };
 
 type OrderItem = {
@@ -35,7 +43,13 @@ type Props = {
   hasNextPage: boolean;
 };
 
-export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPage }: Props) {
+export default function OrdersBoard({
+  cafeId,
+  orders,
+  items,
+  filters,
+  hasNextPage,
+}: Props) {
   const [searchQuery, setSearchQuery] = useState(filters.query);
   const filter = filters.status;
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -64,19 +78,33 @@ export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPag
     return order.order_type === "takeaway" ? "Takeaway" : "Pickup";
   }
 
-  function formatDate(date: string) {
-    return new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
+  function formatDate(value: string | Date) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return "Invalid date";
+    }
+
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      day: "2-digit",
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
       timeZone: "Asia/Kathmandu",
-    }).format(new Date(date));
+    }).formatToParts(date);
+
+    const getPart = (type: string) =>
+      parts.find((part) => part.type === type)?.value ?? "";
+
+    return `${getPart("day")} ${getPart("month")}, ${getPart("hour")}:${getPart("minute")} ${getPart("dayPeriod").toLowerCase()}`;
   }
 
   function changeFilters(status: OrderFilter, query = searchQuery) {
-    router.replace(orderListHref(cafeId, { status, query: query.trim(), page: 1 }), { scroll: false });
+    router.replace(
+      orderListHref(cafeId, { status, query: query.trim(), page: 1 }),
+      { scroll: false },
+    );
   }
 
   return (
@@ -91,39 +119,55 @@ export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPag
           </p>
         </div>
 
-        <span className="text-xs text-stone-500">{filter === "active" ? "Oldest active first" : "Newest first"}</span>
+        <span className="text-xs text-stone-500">
+          {filter === "active" ? "Oldest active first" : "Newest first"}
+        </span>
       </div>
 
       {/* Search */}
-      <form onSubmit={(event) => { event.preventDefault(); changeFilters(filter); }} className="relative mt-6 flex gap-2">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          changeFilters(filter);
+        }}
+        className="relative mt-6 flex gap-2"
+      >
         <div className="relative min-w-0 flex-1">
-        <Search
-          size={18}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500"
-        />
+          <Search
+            size={18}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-500"
+          />
 
-        <input
-          type="text"
-          value={searchQuery}
-          maxLength={200}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          aria-label="Search orders"
-          placeholder="Search by reference, customer, phone or table..."
-          className="w-full rounded-lg border border-[#e7dfd4] bg-white py-3 pl-10 pr-10 text-sm outline-none transition focus:border-[#a85520]"
-        />
+          <input
+            type="text"
+            value={searchQuery}
+            maxLength={200}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            aria-label="Search orders"
+            placeholder="Search by reference, customer, phone or table..."
+            className="w-full rounded-lg border border-[#e7dfd4] bg-white py-3 pl-10 pr-10 text-sm outline-none transition focus:border-[#a85520]"
+          />
 
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => { setSearchQuery(""); changeFilters(filter, ""); }}
-            aria-label="Clear search"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-[#2b1709]"
-          >
-            <X size={17} />
-          </button>
-        )}
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                changeFilters(filter, "");
+              }}
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 hover:text-[#2b1709]"
+            >
+              <X size={17} />
+            </button>
+          )}
         </div>
-        <button type="submit" className="rounded-lg bg-[#a85520] px-4 py-2 text-sm font-medium text-white">Search</button>
+        <button
+          type="submit"
+          className="rounded-lg bg-[#a85520] px-4 py-2 text-sm font-medium text-white"
+        >
+          Search
+        </button>
       </form>
 
       {/* Status filters */}
@@ -150,7 +194,7 @@ export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPag
       {/* Order table */}
       <div className="mt-6 overflow-hidden rounded-lg border border-[#e7dfd4] bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[850px] text-left text-sm">
             <thead className="border-b border-[#e7dfd4] bg-[#faf6ee] text-xs font-medium text-stone-500">
               <tr>
                 <th scope="col" className="px-4 py-4">
@@ -164,6 +208,9 @@ export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPag
                 </th>
                 <th scope="col" className="px-4 py-4">
                   Status
+                </th>
+                <th scope="col" className="px-4 py-4">
+                  Payment
                 </th>
                 <th scope="col" className="px-4 py-4 text-right">
                   Total
@@ -232,6 +279,14 @@ export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPag
                     </div>
                   </td>
 
+                  {/* Payment */}
+                  <td className="px-4 py-4">
+                    <PaymentIndicator
+                      method={order.payment_method}
+                      status={order.payment_status}
+                    />
+                  </td>
+
                   {/* Total */}
                   <td className="whitespace-nowrap px-4 py-4 text-right font-medium tabular-nums">
                     NPR {Number(order.total).toFixed(2)}
@@ -253,7 +308,7 @@ export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPag
 
               {orders.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-14 text-center">
+                  <td colSpan={7} className="px-4 py-14 text-center">
                     <p className="font-medium">No orders found</p>
 
                     <p className="mt-2 text-xs text-stone-500">
@@ -278,14 +333,43 @@ export default function OrdersBoard({ cafeId, orders, items, filters, hasNextPag
         </div>
 
         {/* Table footer */}
-        <nav aria-label="Order pages" className="flex items-center justify-between gap-4 border-t border-[#e7dfd4] px-4 py-3 text-sm">
+        <nav
+          aria-label="Order pages"
+          className="flex items-center justify-between gap-4 border-t border-[#e7dfd4] px-4 py-3 text-sm"
+        >
           {filters.page > 1 ? (
-            <Link prefetch={false} scroll={false} href={orderListHref(cafeId, { ...filters, page: filters.page - 1 })} className="text-[#a85520] underline">Previous</Link>
-          ) : <span />}
-          <span className="text-xs text-stone-500">Page {filters.page} · {orders.length} orders</span>
+            <Link
+              prefetch={false}
+              scroll={false}
+              href={orderListHref(cafeId, {
+                ...filters,
+                page: filters.page - 1,
+              })}
+              className="text-[#a85520] underline"
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-xs text-stone-500">
+            Page {filters.page} · {orders.length} orders
+          </span>
           {hasNextPage ? (
-            <Link prefetch={false} scroll={false} href={orderListHref(cafeId, { ...filters, page: filters.page + 1 })} className="text-[#a85520] underline">Next</Link>
-          ) : <span />}
+            <Link
+              prefetch={false}
+              scroll={false}
+              href={orderListHref(cafeId, {
+                ...filters,
+                page: filters.page + 1,
+              })}
+              className="text-[#a85520] underline"
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
         </nav>
       </div>
 

@@ -105,4 +105,4 @@ export async function updateTableStatus(
       error: "Could not update the table. Please try again.",
     };
   }
-}``
+}

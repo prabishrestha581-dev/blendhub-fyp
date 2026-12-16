@@ -4,7 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import OrdersBoard from "./orders-board";
-import { buildOrdersQuery, ORDER_PAGE_SIZE, parseOrderFilters } from "./order-query";
+import {
+  buildOrdersQuery,
+  ORDER_PAGE_SIZE,
+  parseOrderFilters,
+} from "./order-query";
 
 type Props = {
   params: Promise<{ cafeId: string }>;
@@ -21,6 +25,8 @@ type Order = {
   order_type: string;
   table_number: number | null;
   created_at: Date;
+  payment_method: string | null;
+  payment_status: string | null;
 };
 
 type OrderItem = {
@@ -62,7 +68,9 @@ async function OrdersContent({ params, searchParams }: Props) {
   const cafe = cafeResult.rows[0];
   if (!cafe) notFound();
 
-  const ordersResult = await db.query<Order>(buildOrdersQuery(cafeId, session.user.id, filters));
+  const ordersResult = await db.query<Order>(
+    buildOrdersQuery(cafeId, session.user.id, filters),
+  );
   const hasNextPage = ordersResult.rows.length > ORDER_PAGE_SIZE;
   const orders = ordersResult.rows.slice(0, ORDER_PAGE_SIZE);
   const orderIds = orders.map((order) => order.id);
@@ -81,7 +89,7 @@ async function OrdersContent({ params, searchParams }: Props) {
     [orderIds, cafeId, session.user.id],
   );
 
-    return (
+  return (
     <OrdersBoard
       key={`${cafeId}:${filters.status}:${filters.query}:${filters.page}`}
       cafeId={cafeId}

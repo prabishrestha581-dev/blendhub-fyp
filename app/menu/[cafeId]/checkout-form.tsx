@@ -5,13 +5,27 @@ import type { SubmitEvent } from "react";
 import { placeOrder } from "./actions";
 import { validateCustomerDetails } from "@/lib/customer-validation";
 import { generateRequestId } from "@/lib/generate-request-id";
-import { UserRound, Phone, ShoppingBag, Armchair, ArrowRight, Loader2, ShieldCheck, AlertCircle,} from "lucide-react";
+import {
+  UserRound,
+  Phone,
+  ShoppingBag,
+  Armchair,
+  ArrowRight,
+  Loader2,
+  ShieldCheck,
+  AlertCircle,
+  Wallet,
+  Smartphone,
+} from "lucide-react";
 
 import type { PendingOrderState } from "@/lib/use-pending-order";
 import type { OnlineRequest } from "@/lib/order-recovery";
 
+type PaymentMethod = "cash" | "khalti";
+
 type Props = {
   savedOrder: PendingOrderState<OnlineRequest>;
+  khaltiEnabled: boolean;
   cafeId: string;
   table?: { id: string; table_number: number } | null;
   items: { id: string; quantity: number }[];
@@ -21,6 +35,7 @@ type Props = {
 
 export default function CheckoutForm({
   savedOrder,
+  khaltiEnabled,
   cafeId,
   table = null,
   items,
@@ -29,7 +44,11 @@ export default function CheckoutForm({
 }: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const pendingOrder = savedOrder.pending;
+  const selectedPaymentMethod = pendingOrder
+    ? (pendingOrder.paymentMethod ?? "cash")
+    : paymentMethod;
   const submitting = useRef(false);
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -57,13 +76,18 @@ export default function CheckoutForm({
       requestId: generateRequestId(),
       customerName: customer.name,
       customerPhone: customer.phone,
+      paymentMethod: selectedPaymentMethod,
       items: items.map((item) => ({ ...item })),
     };
 
     try {
       savedOrder.save(order);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not save this order for safe retry. Enable browser storage before trying again.");
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not save this order for safe retry. Enable browser storage before trying again.",
+      );
       return;
     }
     submitting.current = true;
@@ -85,6 +109,28 @@ export default function CheckoutForm({
         return;
       }
 
+      // Redirect online payments to Khalti.
+      if (result.paymentUrl) {
+        window.location.assign(result.paymentUrl);
+        return;
+      }
+
+      // Open tracking for an existing or uncertain payment.
+      if (result.trackingUrl) {
+        window.location.assign(result.trackingUrl);
+        return;
+      }
+
+      // Prevent an unconfirmed Khalti order from being
+      // treated as a successful cash order.
+      if (selectedPaymentMethod === "khalti") {
+        setMessage(
+          "Unable to confirm the payment session. Please continue the same payment.",
+        );
+        return;
+      }
+
+      // Complete the existing cash checkout.
       savedOrder.clear(order.requestId);
       onLockChange(false);
       onOrdered(result.orderId, result.total, result.trackingToken);
@@ -125,10 +171,7 @@ export default function CheckoutForm({
 
       {/* Customer name */}
       <div className="space-y-2">
-        <label
-          htmlFor="customer-name"
-          className="text-base font-medium"
-        >
+        <label htmlFor="customer-name" className="text-base font-medium">
           Full name
         </label>
 
@@ -154,10 +197,7 @@ export default function CheckoutForm({
 
       {/* Phone number */}
       <div className="space-y-2">
-        <label
-          htmlFor="customer-phone"
-          className="text-base font-medium"
-        >
+        <label htmlFor="customer-phone" className="text-base font-medium">
           Phone number
         </label>
 
@@ -186,27 +226,88 @@ export default function CheckoutForm({
       {/* Order type information */}
       <div className="flex items-start gap-3 rounded-xl border border-[#e7dfd4] bg-[#faf6ee] p-4">
         <div className="shrink-0 rounded-lg bg-[#ede0cf] p-2 text-[#a85520]">
-          {table ? (
-            <Armchair size={20} />
-          ) : (
-            <ShoppingBag size={20} />
-          )}
+          {table ? <Armchair size={20} /> : <ShoppingBag size={20} />}
         </div>
 
         <div>
           <p className="text-base font-semibold text-[#2b1709]">
-            {table
-              ? `Dine-in · Table ${table.table_number}`
-              : "Pickup order"}
+            {table ? `Dine-in · Table ${table.table_number}` : "Pickup order"}
           </p>
 
           <p className="mt-1 text-xs leading-relaxed text-stone-600">
             {table
-              ? `Your order is for Table ${table.table_number}. Pay at the café.`
-              : "Collect and pay at the café."}
+              ? `Your order is for Table ${table.table_number}.`
+              : "Collect your order at the café."}
           </p>
         </div>
       </div>
+
+      {/* Payment method */}
+      <fieldset
+        disabled={isLoading || pendingOrder !== null}
+        className="space-y-3 disabled:opacity-70"
+      >
+        <legend className="mb-2 text-base font-semibold">Payment method</legend>
+
+        {/* Pay at café */}
+        <label
+          className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors ${
+            selectedPaymentMethod === "cash"
+              ? "border-[#a85520] bg-[#faf6ee]"
+              : "border-[#e7dfd4] bg-white"
+          }`}
+        >
+          <Wallet size={22} className="shrink-0 text-[#a85520]" />
+
+          <div className="flex-1">
+            <p className="text-sm font-semibold">Pay at café</p>
+
+            <p className="mt-1 text-xs text-stone-500">
+              Pay directly at the café.
+            </p>
+          </div>
+
+          <input
+            type="radio"
+            name="paymentMethod"
+            value="cash"
+            checked={selectedPaymentMethod === "cash"}
+            onChange={() => setPaymentMethod("cash")}
+            className="h-4 w-4 accent-[#a85520]"
+          />
+        </label>
+
+        {/* Khalti payment */}
+        {(khaltiEnabled || pendingOrder?.paymentMethod === "khalti") && (
+          <label
+            className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors ${
+              selectedPaymentMethod === "khalti"
+                ? "border-[#5c2d91] bg-[#f5effa]"
+                : "border-[#e7dfd4] bg-white"
+            }`}
+          >
+            <Smartphone size={22} className="shrink-0 text-[#5c2d91]" />
+
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-[#5c2d91]">Khalti</p>
+
+              <p className="mt-1 text-xs text-stone-500">
+                Pay online using Khalti.
+              </p>
+            </div>
+
+            <input
+              type="radio"
+              name="paymentMethod"
+              value="khalti"
+              disabled={!khaltiEnabled}
+              checked={selectedPaymentMethod === "khalti"}
+              onChange={() => setPaymentMethod("khalti")}
+              className="h-4 w-4 accent-[#5c2d91]"
+            />
+          </label>
+        )}
+      </fieldset>
 
       {/* Retry information */}
       {pendingOrder && !isLoading && (
@@ -214,8 +315,8 @@ export default function CheckoutForm({
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
 
           <p>
-            Your cart is held while we confirm this order.
-            Retry below to check or complete the same order.
+            Your cart is held while we confirm this order. Retry below to check
+            or complete the same order.
           </p>
         </div>
       )}
@@ -235,20 +336,33 @@ export default function CheckoutForm({
       {/* Submit order */}
       <button
         type="submit"
-        disabled={isLoading || !savedOrder.ready || Boolean(savedOrder.error) || (!pendingOrder && items.length === 0)}
-        className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#a85520] px-4 py-4 text-base font-medium text-white transition hover:bg-[#8d4a11] disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={
+          isLoading ||
+          !savedOrder.ready ||
+          Boolean(savedOrder.error) ||
+          (!pendingOrder && items.length === 0)
+        }
+        className={`flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl px-4 py-4 text-base font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          selectedPaymentMethod === "khalti"
+            ? "bg-[#5c2d91] hover:bg-[#482373]"
+            : "bg-[#a85520] hover:bg-[#8d4a11]"
+        }`}
       >
-        {isLoading && (
-          <Loader2 size={18} className="animate-spin" />
-        )}
+        {isLoading && <Loader2 size={18} className="animate-spin" />}
 
         {isLoading
-          ? "Placing order..."
+          ? selectedPaymentMethod === "khalti"
+            ? "Connecting to Khalti..."
+            : "Placing order..."
           : pendingOrder
-            ? "Retry same order"
-            : table
-              ? "Place dine-in order"
-              : "Place pickup order"}
+            ? selectedPaymentMethod === "khalti"
+              ? "Continue payment"
+              : "Retry same order"
+            : selectedPaymentMethod === "khalti"
+              ? "Pay with Khalti"
+              : table
+                ? "Place dine-in order"
+                : "Place pickup order"}
 
         {!isLoading && <ArrowRight size={18} />}
       </button>
@@ -257,7 +371,9 @@ export default function CheckoutForm({
       <div className="space-y-1 text-center">
         <div className="flex items-center justify-center gap-1.5 text-xs text-stone-500">
           <ShieldCheck size={15} />
-          No online payment required
+          {selectedPaymentMethod === "khalti"
+            ? "Secure online payment through Khalti"
+            : "No online payment required"}
         </div>
 
         <p className="text-xs text-stone-500">

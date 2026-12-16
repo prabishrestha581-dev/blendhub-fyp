@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import OrderStatusButtons from "./order-status-buttons";
+import PaymentIndicator from "./payment-indicator";
+import CashPaymentButton from "./cash-payment-button";
 
 type Order = {
   id: string;
@@ -14,6 +16,8 @@ type Order = {
   order_type: string;
   table_number: number | null;
   created_at: string;
+  payment_method: string | null;
+  payment_status: string | null;
 };
 
 type OrderItem = {
@@ -81,10 +85,7 @@ export default function OrderDetailsModal({
       {/* Header */}
       <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[#e7dfd4] bg-white p-5">
         <div>
-          <h2
-            id="order-details-title"
-            className="text-xl font-semibold"
-          >
+          <h2 id="order-details-title" className="text-xl font-semibold">
             Order details
           </h2>
 
@@ -109,9 +110,7 @@ export default function OrderDetailsModal({
         {/* Order information */}
         <div className="grid grid-cols-2 gap-5">
           <div className="min-w-0">
-            <p className="text-xs text-stone-500">
-              Customer
-            </p>
+            <p className="text-xs text-stone-500">Customer</p>
 
             <p className="mt-1 break-words text-sm font-medium">
               {order.customer_name ?? "Walk-in customer"}
@@ -125,9 +124,7 @@ export default function OrderDetailsModal({
           </div>
 
           <div>
-            <p className="text-xs text-stone-500">
-              Status
-            </p>
+            <p className="text-xs text-stone-500">Status</p>
 
             <div className="mt-1 flex items-center gap-2">
               <span
@@ -149,48 +146,56 @@ export default function OrderDetailsModal({
           </div>
 
           <div>
-            <p className="text-xs text-stone-500">
-              Order type
-            </p>
+            <p className="text-xs text-stone-500">Order type</p>
 
-            <p className="mt-1 text-sm font-medium">
-              {orderType}
-            </p>
+            <p className="mt-1 text-sm font-medium">{orderType}</p>
           </div>
 
           <div>
-            <p className="text-xs text-stone-500">
-              Source
-            </p>
+            <p className="text-xs text-stone-500">Source</p>
 
             <p className="mt-1 text-sm font-medium">
-              {order.order_source === "pos"
-                ? "Counter order"
-                : "Online order"}
+              {order.order_source === "pos" ? "Counter order" : "Online order"}
             </p>
           </div>
         </div>
 
+        {/* Payment information */}
+        {/* Payment information */}
+        <section className="rounded-xl border border-[#e7dfd4] bg-[#faf6ee] p-4">
+          <h3 className="mb-3 text-xs font-medium text-stone-500">
+            Payment information
+          </h3>
+
+          <PaymentIndicator
+            method={order.payment_method}
+            status={order.payment_status}
+          />
+
+          {order.payment_method === "cash" &&
+            order.payment_status === "pending" &&
+            order.status !== "cancelled" && (
+              <CashPaymentButton
+                cafeId={cafeId}
+                orderId={order.id}
+                total={order.total}
+              />
+            )}
+        </section>
+
         {/* Ordered items */}
         <section className="border-t border-[#e7dfd4] pt-5">
-          <h3 className="text-sm font-semibold">
-            Items
-          </h3>
+          <h3 className="text-sm font-semibold">Items</h3>
 
           <ul className="mt-3 divide-y divide-[#e7dfd4]">
             {items.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-start gap-3 py-3 text-sm"
-              >
+              <li key={item.id} className="flex items-start gap-3 py-3 text-sm">
                 <span className="min-w-7 font-semibold tabular-nums">
                   {item.quantity}×
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <p className="break-words">
-                    {item.item_name}
-                  </p>
+                  <p className="break-words">{item.item_name}</p>
 
                   <p className="mt-1 text-xs text-stone-500">
                     NPR {Number(item.unit_price).toFixed(2)} each
@@ -207,9 +212,7 @@ export default function OrderDetailsModal({
 
         {/* Total */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e7dfd4] pt-4">
-          <p className="text-sm font-semibold">
-            Order total
-          </p>
+          <p className="text-sm font-semibold">Order total</p>
 
           <p className="text-xl font-semibold tabular-nums">
             NPR {Number(order.total).toFixed(2)}
@@ -220,18 +223,17 @@ export default function OrderDetailsModal({
         <OrderStatusButtons
           cafeId={cafeId}
           orderId={order.id}
+          total={order.total}
           status={order.status}
+          paymentMethod={order.payment_method}
+          paymentStatus={order.payment_status}
         />
 
         {/* Full reference */}
         <div className="border-t border-[#e7dfd4] pt-4">
-          <p className="text-xs text-stone-500">
-            Full order reference
-          </p>
+          <p className="text-xs text-stone-500">Full order reference</p>
 
-          <p className="mt-1 break-all text-xs text-stone-500">
-            {order.id}
-          </p>
+          <p className="mt-1 break-all text-xs text-stone-500">{order.id}</p>
         </div>
       </div>
     </dialog>

@@ -9,9 +9,7 @@ type Props = {
   cafeId: string;
 };
 
-export default function AddMenuItemButton({
-  cafeId,
-}: Props) {
+export default function AddMenuItemButton({ cafeId }: Props) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -29,11 +27,9 @@ export default function AddMenuItemButton({
         <Modal
           title="Add menu item"
           onClose={() => setIsOpen(false)}
+          closeOnEscape={false}
         >
-          <MenuItemForm
-            cafeId={cafeId}
-            onSaved={() => setIsOpen(false)}
-          />
+          <MenuItemForm cafeId={cafeId} onSaved={() => setIsOpen(false)} />
         </Modal>
       )}
     </>

@@ -90,6 +90,7 @@ async function PosContent({ params }: Props) {
         userId={session.user.id}
         items={menuResult.rows}
         tables={tableResult.rows}
+        khaltiEnabled={process.env.KHALTI_ENABLED === "true"}
       />
     </div>
   );
